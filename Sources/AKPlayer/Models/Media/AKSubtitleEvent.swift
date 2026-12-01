@@ -15,6 +15,9 @@ public enum AKSubtitleEvent: Sendable, Equatable {
     /// The active subtitle cue changed (or nil if cleared).
     case cueDidChange(AKSubtitleCue?)
 
+    /// The accumulated transcript cue history changed for the active subtitle session.
+    case cueHistoryDidChange([AKSubtitleCue])
+
     /// The subtitle output listening status changed.
     case isRunningDidChange(Bool)
 }

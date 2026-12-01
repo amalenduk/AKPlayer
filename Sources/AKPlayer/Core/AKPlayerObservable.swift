@@ -177,6 +177,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// The active subtitle or closed caption cue from the subtitle output service.
     public private(set) var currentSubtitleCue: AKSubtitleCue?
 
+    /// Chronological transcript cues accumulated or extracted for the active subtitle session.
+    public private(set) var subtitleCueHistory: [AKSubtitleCue] = []
+
     /// Whether the subtitle output service is currently running and intercepting cues.
     public private(set) var isSubtitleOutputRunning = false
 
@@ -1056,6 +1059,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
             selectedClosedCaptionTrack = nil
             selectedVideoAlternativeTrack = nil
             selectedAudioDescriptionTrack = nil
+            currentSubtitleCue = nil
+            subtitleCueHistory = []
             isInterstitialActive = false
             adMarkers = []
             currentAdMarker = nil
@@ -1093,6 +1098,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         loopRange = player.loopRange
         metadata = media?.metadataProvider.staticMetadata
         currentSubtitleCue = media?.subtitleOutput.currentCue
+        subtitleCueHistory = media?.subtitleOutput.cueHistory ?? []
         isSubtitleOutputRunning = media?.subtitleOutput.isRunning ?? false
         isLive = player.isLive
         adMarkers = []
@@ -1217,6 +1223,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         switch event {
         case let .cueDidChange(newCue):
             currentSubtitleCue = newCue
+        case let .cueHistoryDidChange(history):
+            subtitleCueHistory = history
         case let .isRunningDidChange(running):
             isSubtitleOutputRunning = running
         }

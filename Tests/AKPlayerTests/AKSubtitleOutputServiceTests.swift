@@ -112,4 +112,46 @@ struct AKSubtitleOutputServiceTests {
         observable.stopSubtitleOutput()
         #expect(media.subtitleOutput.isRunning == false)
     }
+
+    @Test func subtitleCueHistoryDeduplicationSortingAndReset() async throws {
+        let media = try AKMedia(
+            url: #require(URL(string: "https://example.com/video.mp4")),
+            type: .clip
+        )
+        let service = try #require(media.subtitleOutput as? AKSubtitleOutputService)
+        let stream = service.events
+
+        service.recordCue(AKSubtitleCue(
+            text: "Second cue",
+            itemTime: CMTime(seconds: 6.0, preferredTimescale: 600),
+            duration: 2.5
+        ))
+        service.recordCue(AKSubtitleCue(
+            text: "First cue",
+            itemTime: CMTime(seconds: 1.5, preferredTimescale: 600),
+            duration: 3.0
+        ))
+        // Duplicate within 0.25s should be ignored.
+        service.recordCue(AKSubtitleCue(
+            text: "First cue",
+            itemTime: CMTime(seconds: 1.6, preferredTimescale: 600)
+        ))
+
+        #expect(service.cueHistory.count == 2)
+        #expect(service.cueHistory[0].text == "First cue")
+        #expect(service.cueHistory[0].duration == 3.0)
+        #expect(service.cueHistory[1].text == "Second cue")
+
+        service.clearCueHistory()
+        #expect(service.cueHistory.isEmpty)
+
+        var sawClearHistory = false
+        for await event in stream {
+            if case let .cueHistoryDidChange(history) = event, history.isEmpty {
+                sawClearHistory = true
+                break
+            }
+        }
+        #expect(sawClearHistory)
+    }
 }

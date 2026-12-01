@@ -22,6 +22,10 @@ public protocol AKSubtitleOutputServiceProtocol: AnyObject, Sendable {
     /// The latest active subtitle or caption cue (or nil if between cues).
     var currentCue: AKSubtitleCue? { get }
 
+    /// Chronological transcript cues accumulated from live output or extracted from embedded
+    /// tracks.
+    var cueHistory: [AKSubtitleCue] { get }
+
     /// Whether player rendering of subtitles on the underlying video canvas is suppressed.
     /// When `true`, default AVPlayer subtitle overlays are suppressed so custom UI views can render
     /// them.
@@ -42,6 +46,9 @@ public protocol AKSubtitleOutputServiceProtocol: AnyObject, Sendable {
 
     /// Clears the active subtitle or caption cue.
     func clearCue()
+
+    /// Clears accumulated transcript cue history.
+    func clearCueHistory()
 }
 
 // MARK: - Internal Lifecycle Protocol

@@ -23,6 +23,9 @@ public struct AKSubtitleCue: Sendable, Equatable, Hashable {
     /// The presentation timestamp corresponding to this subtitle cue.
     public let itemTime: CMTime
 
+    /// Optional explicit display duration in seconds when provided by an embedded cue source.
+    public let duration: TimeInterval?
+
     /// Whether this cue contains no displayable characters.
     public var isEmpty: Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -31,10 +34,12 @@ public struct AKSubtitleCue: Sendable, Equatable, Hashable {
     public init(
         text: String,
         attributedText: AttributedString? = nil,
-        itemTime: CMTime = .zero
+        itemTime: CMTime = .zero,
+        duration: TimeInterval? = nil
     ) {
         self.text = text
         self.attributedText = attributedText
         self.itemTime = itemTime
+        self.duration = duration
     }
 }

@@ -350,12 +350,13 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
             playerItem.select(nil, in: group)
         }
 
-        if isDeselecting, type == .subtitle || type == .closedCaption {
-            mediaManager?.subtitleOutputService.clearCue()
-        }
-
         let resolved = try await selectedTrack(for: type)
-        recordAndBroadcastIfChanged(resolved, for: type)
+        let didChange = recordAndBroadcastIfChanged(resolved, for: type)
+
+        if isDeselecting || didChange, type == .subtitle || type == .closedCaption {
+            mediaManager?.subtitleOutputService.clearCue()
+            mediaManager?.subtitleOutputService.clearCueHistory()
+        }
 
         if type == .subtitle {
             if let ccResolved = try? await selectedTrack(for: .closedCaption) {
@@ -625,7 +626,11 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
         }
     }
 
-    private func recordAndBroadcastIfChanged(_ option: AKMediaTrackOption?, for type: AKTrackType) {
+    @discardableResult
+    private func recordAndBroadcastIfChanged(
+        _ option: AKMediaTrackOption?,
+        for type: AKTrackType
+    ) -> Bool {
         let shouldBroadcast = state.withLock { s -> Bool in
             if s.lastKnownSelection[type] == option,
                s.lastKnownSelection.keys.contains(type)
@@ -639,6 +644,7 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
         if shouldBroadcast {
             eventBroadcaster.send(.selectedTrackDidChange(option, for: type))
         }
+        return shouldBroadcast
     }
 }
 
