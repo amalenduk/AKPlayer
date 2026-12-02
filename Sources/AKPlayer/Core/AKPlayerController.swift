@@ -289,6 +289,10 @@ public class AKPlayerController: AKPlayerControllerProtocol {
     /// Cached autoplay status to deduplicate `.autoPlayDidChange` event emissions.
     private var lastEmittedAutoPlay: Bool?
 
+    /// Re-entrancy and cooldown guards preventing overlapping A-B loop wrap seeks.
+    private var isWrappingLoopRange = false
+    private var lastLoopWrapTimestamp: CFAbsoluteTime = 0
+
     /// Multicast event broadcaster dispatching playback events to asynchronous stream subscribers.
     private let eventBroadcaster = AKEventBroadcaster<AKPlayerEvent>()
 
@@ -684,14 +688,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         let currentPos: CMTime = currentTime(in: scope)
 
         if currentPos < startTime || currentPos >= endTime {
-            Task { [weak self] in
-                await self?.seek(
-                    to: .time(startTime),
-                    scope: scope,
-                    toleranceBefore: .zero,
-                    toleranceAfter: .zero
-                )
-            }
+            seekToLoopStart(for: newRange)
         }
 
         return true
@@ -710,9 +707,42 @@ public class AKPlayerController: AKPlayerControllerProtocol {
 
     /// Disables active segment looping.
     public func clearLoop() {
+        isWrappingLoopRange = false
+        lastLoopWrapTimestamp = 0
         guard loopRange != nil else { return }
         loopRange = nil
         eventBroadcaster.send(.loopRangeDidChange(nil))
+    }
+
+    private func wrapLoopIfNeeded(
+        for loop: AKLoopRange,
+        currentSeconds: Double,
+        endSeconds: Double
+    ) {
+        let now = CFAbsoluteTimeGetCurrent()
+        guard !isWrappingLoopRange,
+              !playerSeekingThroughMediaService.isSeeking,
+              state.isPlaying,
+              now - lastLoopWrapTimestamp >= 0.25,
+              currentSeconds >= endSeconds
+        else { return }
+
+        seekToLoopStart(for: loop)
+    }
+
+    private func seekToLoopStart(for loop: AKLoopRange) {
+        isWrappingLoopRange = true
+        lastLoopWrapTimestamp = CFAbsoluteTimeGetCurrent()
+        seek(
+            to: .time(loop.start),
+            scope: loop.scope,
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.isWrappingLoopRange = false
+            }
+        }
     }
 
     // MARK: - Helper & Pipeline Management Functions
@@ -823,17 +853,13 @@ public class AKPlayerController: AKPlayerControllerProtocol {
                 // Evaluate active A-B loop boundary for primary timeline scope (or integrated when
                 // no ad timeline exists)
                 if let loop = loopRange,
-                   loop.scope == .primary || interstitialService.integratedTimeline == nil,
-                   time >= loop.end
+                   loop.scope == .primary || interstitialService.integratedTimeline == nil
                 {
-                    Task { [weak self] in
-                        await self?.seek(
-                            to: .time(loop.start),
-                            scope: loop.scope,
-                            toleranceBefore: .zero,
-                            toleranceAfter: .zero
-                        )
-                    }
+                    wrapLoopIfNeeded(
+                        for: loop,
+                        currentSeconds: time.seconds,
+                        endSeconds: loop.end.seconds
+                    )
                 }
 
                 eventBroadcaster.send(.timeDidChange(time))
@@ -927,19 +953,14 @@ public class AKPlayerController: AKPlayerControllerProtocol {
                     controller.handleInterstitialPlaybackStateChange(playbackState)
                 case let .integratedTimeline(.timeUpdated(currentTime, _, _)):
                     // Evaluate active A-B loop boundary for integrated timeline scope
-                    if let loop = loopRange, loop.scope == .integrated,
-                       currentTime >= loop.end.seconds
-                    {
+                    if let loop = loopRange, loop.scope == .integrated {
                         guard !interstitialService.isPlayingInterstitial || interstitialService
                             .canSeek else { continue }
-                        Task { [weak self] in
-                            await self?.seek(
-                                to: .time(loop.start),
-                                scope: .integrated,
-                                toleranceBefore: .zero,
-                                toleranceAfter: .zero
-                            )
-                        }
+                        wrapLoopIfNeeded(
+                            for: loop,
+                            currentSeconds: currentTime,
+                            endSeconds: loop.end.seconds
+                        )
                     }
                 default:
                     break

@@ -135,11 +135,27 @@ public class AKPlayingState: AKBaseState {
                 change(controller)
             }
         case .didPlayToEndTime:
-            let controller = AKPausedState(
-                playerController: playerController,
-                playerItemDidPlayToEndTime: true
-            )
-            change(controller)
+            if let loop = playerController.loopRange {
+                let target = AKSeek(
+                    target: .time(loop.start),
+                    scope: loop.scope,
+                    toleranceBefore: .zero,
+                    toleranceAfter: .zero
+                )
+                let controller = AKBufferingState(
+                    playerController: playerController,
+                    autoPlay: true,
+                    rate: rate,
+                    targetSeek: target
+                )
+                change(controller)
+            } else {
+                let controller = AKPausedState(
+                    playerController: playerController,
+                    playerItemDidPlayToEndTime: true
+                )
+                change(controller)
+            }
         case .playbackStalled:
             guard let media = playerController.currentMedia else { return }
             if media.isLocal() {
