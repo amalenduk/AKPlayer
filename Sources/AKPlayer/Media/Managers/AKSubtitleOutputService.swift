@@ -47,7 +47,11 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
         var cueHistory: [AKSubtitleCue] = []
         var suppressesPlayerRendering = true
         weak var attachedPlayerItem: AVPlayerItem?
+        var pendingSyncTask: Task<Void, Never>?
         var extractionTask: Task<Void, Never>?
+        var extractionGeneration: UInt64 = 0
+        var activeSelectionKey: String?
+        var didExplicitlyDeselectLegible = false
     }
 
     private let state = Mutex<State>(State())
@@ -108,17 +112,22 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
     }
 
     deinit {
-        let (attachedItem, taskToCancel) = state.withLock { state -> (
+        let (attachedItem, pendingSync, taskToCancel) = state.withLock { state -> (
             AVPlayerItem?,
+            Task<Void, Never>?,
             Task<Void, Never>?
         ) in
             state.isRunning = false
+            state.extractionGeneration &+= 1
             let item = state.attachedPlayerItem
             state.attachedPlayerItem = nil
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
             let task = state.extractionTask
             state.extractionTask = nil
-            return (item, task)
+            return (item, sync, task)
         }
+        pendingSync?.cancel()
         taskToCancel?.cancel()
         if let attachedItem {
             Task { @MainActor [legibleOutput] in
@@ -154,19 +163,27 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
     }
 
     public func stop() {
-        let (itemToDetach, taskToCancel): (AVPlayerItem?, Task<Void, Never>?) = state
-            .withLock { state in
-                if !state.isRunning {
-                    return (nil, nil)
-                }
-                state.isRunning = false
-                state.currentCue = nil
-                let item = state.attachedPlayerItem
-                state.attachedPlayerItem = nil
-                let task = state.extractionTask
-                state.extractionTask = nil
-                return (item, task)
+        let (itemToDetach, pendingSync, taskToCancel): (
+            AVPlayerItem?,
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) = state.withLock { state in
+            if !state.isRunning {
+                return (nil, nil, nil)
             }
+            state.isRunning = false
+            state.currentCue = nil
+            state.activeSelectionKey = nil
+            state.extractionGeneration &+= 1
+            let item = state.attachedPlayerItem
+            state.attachedPlayerItem = nil
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
+            let task = state.extractionTask
+            state.extractionTask = nil
+            return (item, sync, task)
+        }
+        pendingSync?.cancel()
         taskToCancel?.cancel()
 
         if let itemToDetach {
@@ -187,12 +204,20 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
     }
 
     public func clearCueHistory() {
-        let taskToCancel = state.withLock { state -> Task<Void, Never>? in
+        let (pendingSync, taskToCancel) = state.withLock { state -> (
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) in
             state.cueHistory.removeAll()
+            state.activeSelectionKey = nil
+            state.extractionGeneration &+= 1
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
             let task = state.extractionTask
             state.extractionTask = nil
-            return task
+            return (sync, task)
         }
+        pendingSync?.cancel()
         taskToCancel?.cancel()
         eventsBroadcaster.send(.cueHistoryDidChange([]))
     }
@@ -200,13 +225,22 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
     // MARK: - Lifecycle Management
 
     func attach(to playerItem: AVPlayerItem) {
-        let previousTask: Task<Void, Never>? = state.withLock { state in
-            guard state.isRunning else { return nil }
+        let (previousSync, previousTask) = state.withLock { state -> (
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) in
+            guard state.isRunning else { return (nil, nil) }
             state.attachedPlayerItem = playerItem
+            state.activeSelectionKey = nil
+            state.didExplicitlyDeselectLegible = false
+            state.extractionGeneration &+= 1
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
             let prev = state.extractionTask
             state.extractionTask = nil
-            return prev
+            return (sync, prev)
         }
+        previousSync?.cancel()
         previousTask?.cancel()
 
         guard isRunning else { return }
@@ -217,29 +251,27 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
             }
         }
 
-        let extraction = Task { @MainActor [weak self, weak playerItem] in
-            guard let self, let playerItem,
-                  let urlAsset = playerItem.asset as? AVURLAsset,
-                  urlAsset.url.isFileURL else { return }
-            let embedded = await Self.extractEmbeddedCues(from: urlAsset)
-            guard !Task.isCancelled, !embedded.isEmpty else { return }
-            let attachedMatches = self.state.withLock { $0.attachedPlayerItem === playerItem }
-            guard attachedMatches else { return }
-            self.mergeCuesIntoHistory(embedded)
-        }
-        state.withLock { $0.extractionTask = extraction }
+        syncExtractionForSelectedTrack(forceRestart: false)
     }
 
     func detach(from playerItem: AVPlayerItem?) {
         guard let playerItem else { return }
-        let taskToCancel = state.withLock { state -> Task<Void, Never>? in
+        let (pendingSync, taskToCancel) = state.withLock { state -> (
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) in
             if state.attachedPlayerItem === playerItem {
                 state.attachedPlayerItem = nil
+                state.activeSelectionKey = nil
+                state.extractionGeneration &+= 1
             }
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
             let task = state.extractionTask
             state.extractionTask = nil
-            return task
+            return (sync, task)
         }
+        pendingSync?.cancel()
         taskToCancel?.cancel()
         Task { @MainActor [legibleOutput] in
             if playerItem.outputs.contains(where: { $0 === legibleOutput }) {
@@ -249,17 +281,216 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
     }
 
     func resetSession() {
-        let taskToCancel = state.withLock { state -> Task<Void, Never>? in
+        let (pendingSync, taskToCancel) = state.withLock { state -> (
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) in
             state.currentCue = nil
             state.cueHistory.removeAll()
             state.attachedPlayerItem = nil
+            state.activeSelectionKey = nil
+            state.didExplicitlyDeselectLegible = false
+            state.extractionGeneration &+= 1
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
             let task = state.extractionTask
             state.extractionTask = nil
-            return task
+            return (sync, task)
         }
+        pendingSync?.cancel()
         taskToCancel?.cancel()
         eventsBroadcaster.send(.cueDidChange(nil))
         eventsBroadcaster.send(.cueHistoryDidChange([]))
+    }
+
+    func didExplicitlyDeselectLegibleTrack() {
+        let (pendingSync, taskToCancel) = state.withLock { state -> (
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) in
+            state.didExplicitlyDeselectLegible = true
+            state.activeSelectionKey = nil
+            state.extractionGeneration &+= 1
+            let sync = state.pendingSyncTask
+            state.pendingSyncTask = nil
+            let task = state.extractionTask
+            state.extractionTask = nil
+            return (sync, task)
+        }
+        pendingSync?.cancel()
+        taskToCancel?.cancel()
+    }
+
+    func syncExtractionForSelectedTrack(forceRestart: Bool) {
+        let httpHeaders = extractHTTPHeaders(from: mediaManager?.media?.assetInitializationOptions)
+
+        let syncTask = Task { @MainActor [weak self, httpHeaders] in
+            guard let self else { return }
+            let attachedItem = self.state.withLock { state -> AVPlayerItem? in
+                guard state.isRunning else { return nil }
+                return state.attachedPlayerItem
+            }
+            guard let playerItem = attachedItem,
+                  let urlAsset = playerItem.asset as? AVURLAsset
+            else {
+                return
+            }
+
+            let legibleGroup = try? await urlAsset.loadMediaSelectionGroup(for: .legible)
+            guard !Task.isCancelled else { return }
+
+            let stillAttached = self.state.withLock { state in
+                state.isRunning && state.attachedPlayerItem === playerItem
+            }
+            guard stillAttached else { return }
+
+            let selectedOption = legibleGroup.flatMap {
+                playerItem.currentMediaSelection.selectedMediaOption(in: $0)
+            }
+
+            // When a legible media selection group exists and nothing is selected (Subtitles Off),
+            // clear any previous track's cues and avoid downloading subtitle playlists/segments.
+            if legibleGroup != nil, selectedOption == nil {
+                let (staleTask, clearedCue, clearedHistory) = self.state.withLock {
+                    state -> (Task<Void, Never>?, Bool, Bool) in
+                    guard state.activeSelectionKey != nil || forceRestart else {
+                        return (nil, false, false)
+                    }
+                    let hadPrevTrack = state.activeSelectionKey != nil
+                    state.activeSelectionKey = nil
+                    state.extractionGeneration &+= 1
+                    let task = state.extractionTask
+                    state.extractionTask = nil
+                    var didClearCue = false
+                    var didClearHistory = false
+                    if hadPrevTrack {
+                        if state.currentCue != nil {
+                            state.currentCue = nil
+                            didClearCue = true
+                        }
+                        if !state.cueHistory.isEmpty {
+                            state.cueHistory.removeAll()
+                            didClearHistory = true
+                        }
+                    }
+                    return (task, didClearCue, didClearHistory)
+                }
+                staleTask?.cancel()
+                if clearedCue {
+                    self.eventsBroadcaster.send(.cueDidChange(nil))
+                }
+                if clearedHistory {
+                    self.eventsBroadcaster.send(.cueHistoryDidChange([]))
+                }
+                return
+            }
+
+            if legibleGroup == nil,
+               !forceRestart,
+               self.state.withLock({ $0.didExplicitlyDeselectLegible })
+            {
+                return
+            }
+
+            let selectionKey = Self.selectionKey(for: playerItem, option: selectedOption)
+            let trackDescriptor = selectedOption.map { Self.makeDescriptor(from: $0) }
+
+            let workToLaunch: (
+                generation: UInt64,
+                prevTask: Task<Void, Never>?,
+                clearedCue: Bool,
+                clearedHistory: Bool
+            )? =
+                self.state.withLock {
+                    state -> (UInt64, Task<Void, Never>?, Bool, Bool)? in
+                    guard state.isRunning, state.attachedPlayerItem === playerItem else {
+                        return nil
+                    }
+                    if !forceRestart,
+                       state.activeSelectionKey == selectionKey,
+                       state.extractionTask != nil || !state.cueHistory.isEmpty
+                    {
+                        return nil
+                    }
+
+                    let switchedTrack = state.activeSelectionKey != nil
+                        && state.activeSelectionKey != selectionKey
+                    state.activeSelectionKey = selectionKey
+                    if selectedOption != nil {
+                        state.didExplicitlyDeselectLegible = false
+                    }
+                    var didClearCue = false
+                    var didClearHistory = false
+                    if switchedTrack {
+                        if state.currentCue != nil {
+                            state.currentCue = nil
+                            didClearCue = true
+                        }
+                        if !state.cueHistory.isEmpty {
+                            state.cueHistory.removeAll()
+                            didClearHistory = true
+                        }
+                    }
+                    state.extractionGeneration &+= 1
+                    let prev = state.extractionTask
+                    state.extractionTask = nil
+                    return (state.extractionGeneration, prev, didClearCue, didClearHistory)
+                }
+
+            guard let (generation, prevTask, clearedCue, clearedHistory) = workToLaunch else {
+                return
+            }
+            prevTask?.cancel()
+            if clearedCue {
+                self.eventsBroadcaster.send(.cueDidChange(nil))
+            }
+            if clearedHistory {
+                self.eventsBroadcaster.send(.cueHistoryDidChange([]))
+            }
+
+            let extraction = Task.detached(priority: .utility) { [weak self, weak playerItem] in
+                guard let self, let playerItem else { return }
+                let cues = await Self.extractCues(
+                    from: urlAsset,
+                    descriptor: trackDescriptor,
+                    httpHeaders: httpHeaders
+                )
+                guard !Task.isCancelled else { return }
+
+                let shouldApply = self.state.withLock { state -> Bool in
+                    let matches = state.isRunning
+                        && state.attachedPlayerItem === playerItem
+                        && state.extractionGeneration == generation
+                    if matches {
+                        state.extractionTask = nil
+                    }
+                    return matches
+                }
+                guard shouldApply, !cues.isEmpty else { return }
+                self.mergeCuesIntoHistory(cues)
+            }
+
+            let cancelledEarly = self.state.withLock { state -> Bool in
+                guard state.isRunning,
+                      state.attachedPlayerItem === playerItem,
+                      state.extractionGeneration == generation
+                else {
+                    return true
+                }
+                state.extractionTask = extraction
+                return false
+            }
+            if cancelledEarly {
+                extraction.cancel()
+            }
+        }
+
+        let prevSync = state.withLock { state -> Task<Void, Never>? in
+            let prev = state.pendingSyncTask
+            state.pendingSyncTask = syncTask
+            return prev
+        }
+        prevSync?.cancel()
     }
 
     // MARK: - Transcript Recording & Embedded Extraction
@@ -279,7 +510,7 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
             for cue in validIncoming {
                 let start = cue.itemTime.seconds.isFinite ? max(0, cue.itemTime.seconds) : 0
                 let cleanText = cue.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let duplicate = state.cueHistory.contains { existing in
+                if let existingIdx = state.cueHistory.firstIndex(where: { existing in
                     let existingStart = existing.itemTime.seconds.isFinite ? max(
                         0,
                         existing.itemTime.seconds
@@ -287,8 +518,20 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
                     return abs(existingStart - start) < 0.25
                         && existing.text
                         .trimmingCharacters(in: .whitespacesAndNewlines) == cleanText
-                }
-                if !duplicate {
+                }) {
+                    let existing = state.cueHistory[existingIdx]
+                    if (existing.duration == nil && cue.duration != nil)
+                        || (existing.attributedText == nil && cue.attributedText != nil)
+                    {
+                        state.cueHistory[existingIdx] = AKSubtitleCue(
+                            text: existing.attributedText != nil ? existing.text : cue.text,
+                            attributedText: existing.attributedText ?? cue.attributedText,
+                            itemTime: existing.itemTime,
+                            duration: cue.duration ?? existing.duration
+                        )
+                        changed = true
+                    }
+                } else {
                     state.cueHistory.append(cue)
                     changed = true
                 }
@@ -309,17 +552,48 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
         return false
     }
 
-    private nonisolated static func extractEmbeddedCues(from asset: AVAsset) async
-        -> [AKSubtitleCue]
-    {
-        let candidateTypes: [AVMediaType] = [.subtitle, .closedCaption, .text]
-        var tracks: [AVAssetTrack] = []
-        for mediaType in candidateTypes {
-            if let loaded = try? await asset.loadTracks(withMediaType: mediaType) {
-                tracks.append(contentsOf: loaded)
-            }
+    private nonisolated static func extractCues(
+        from urlAsset: AVURLAsset,
+        descriptor: AKHLSSubtitleExtractor.SelectedTrackDescriptor?,
+        httpHeaders: [String: String]
+    ) async -> [AKSubtitleCue] {
+        guard !Task.isCancelled else { return [] }
+
+        let ext = urlAsset.url.pathExtension.lowercased()
+        let variants = await (try? urlAsset.load(.variants)) ?? []
+        let isHLS = ext == "m3u8" || ext == "m3u" || !variants.isEmpty
+
+        if isHLS {
+            return await AKHLSSubtitleExtractor.extractCues(
+                from: urlAsset.url,
+                selectedTrack: descriptor,
+                httpHeaders: httpHeaders
+            )
         }
-        guard let track = tracks.first else { return [] }
+
+        if urlAsset.url.isFileURL {
+            return await extractLocalEmbeddedCues(from: urlAsset, descriptor: descriptor)
+        }
+
+        let hasProtectedContent = await (try? urlAsset.load(.hasProtectedContent)) ?? false
+        guard !hasProtectedContent else { return [] }
+
+        let matchingTrack = await selectMatchingAssetTrack(in: urlAsset, descriptor: descriptor)
+        return await AKProgressiveMP4SubtitleExtractor.extractCues(
+            from: urlAsset.url,
+            preferredTrackID: matchingTrack?.trackID,
+            preferredLanguage: descriptor?.languageTag,
+            httpHeaders: httpHeaders
+        )
+    }
+
+    private nonisolated static func extractLocalEmbeddedCues(
+        from asset: AVAsset,
+        descriptor: AKHLSSubtitleExtractor.SelectedTrackDescriptor?
+    ) async -> [AKSubtitleCue] {
+        guard let track = await selectMatchingAssetTrack(in: asset, descriptor: descriptor) else {
+            return []
+        }
         guard let reader = try? AVAssetReader(asset: asset) else { return [] }
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         output.alwaysCopiesSampleData = false
@@ -337,7 +611,9 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
             let durationSeconds = CMSampleBufferGetDuration(sampleBuffer).seconds
             guard start.isFinite, start >= 0 else { continue }
 
-            if let text = decodeSubtitleText(from: sampleBuffer), !text.isEmpty {
+            if let text = AKSubtitleSampleDecoder.decode(sampleBuffer: sampleBuffer),
+               !text.isEmpty
+            {
                 let resolvedDuration = (durationSeconds.isFinite && durationSeconds > 0) ?
                     durationSeconds : nil
                 cues.append(AKSubtitleCue(text: text, itemTime: pts, duration: resolvedDuration))
@@ -346,36 +622,131 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
         return cues
     }
 
-    private static func decodeSubtitleText(from sampleBuffer: CMSampleBuffer) -> String? {
-        guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { return nil }
-        var totalLength = 0
-        var dataPointer: UnsafeMutablePointer<Int8>?
-        guard CMBlockBufferGetDataPointer(
-            blockBuffer,
-            atOffset: 0,
-            lengthAtOffsetOut: nil,
-            totalLengthOut: &totalLength,
-            dataPointerOut: &dataPointer
-        ) == kCMBlockBufferNoErr, let dataPointer, totalLength > 0 else {
-            return nil
-        }
-
-        let rawData = Data(bytes: dataPointer, count: totalLength)
-        if totalLength >= 2 {
-            let textLength = Int(UInt16(rawData[0]) << 8 | UInt16(rawData[1]))
-            if textLength > 0, 2 + textLength <= totalLength {
-                let slice = rawData.subdata(in: 2 ..< (2 + textLength))
-                if let decoded = String(data: slice, encoding: .utf8) {
-                    return decoded.trimmingCharacters(in: .whitespacesAndNewlines)
-                }
+    private nonisolated static func selectMatchingAssetTrack(
+        in asset: AVAsset,
+        descriptor: AKHLSSubtitleExtractor.SelectedTrackDescriptor?
+    ) async -> AVAssetTrack? {
+        let candidateTypes: [AVMediaType] = [.subtitle, .closedCaption, .text]
+        var tracks: [AVAssetTrack] = []
+        for mediaType in candidateTypes {
+            if let loaded = try? await asset.loadTracks(withMediaType: mediaType) {
+                tracks.append(contentsOf: loaded)
             }
         }
-        if let plain = String(data: rawData, encoding: .utf8) {
-            let cleaned = plain
-                .trimmingCharacters(in: .controlCharacters.union(.whitespacesAndNewlines))
-            return cleaned.isEmpty ? nil : cleaned
+        guard !tracks.isEmpty else { return nil }
+        guard let descriptor else { return tracks.first }
+
+        let targetLang = descriptor.languageTag?
+            .replacingOccurrences(of: "_", with: "-")
+            .lowercased()
+        let targetPrimary = targetLang.flatMap { lang in
+            Locale(identifier: lang).language.languageCode?.identifier.lowercased()
         }
-        return nil
+        let targetName = descriptor.displayName?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+
+        var bestTrack: AVAssetTrack?
+        var bestScore = Int.min
+
+        for track in tracks {
+            var score = 0
+            let isCCTrack = track.mediaType == .closedCaption
+            if isCCTrack == descriptor.isClosedCaptionOrSDH {
+                score += 30
+            }
+
+            if let extTag = try? await track.load(.extendedLanguageTag),
+               !extTag.isEmpty
+            {
+                let normalized = extTag.replacingOccurrences(of: "_", with: "-").lowercased()
+                if let targetLang, normalized == targetLang {
+                    score += 100
+                } else if let targetPrimary,
+                          Locale(identifier: normalized).language.languageCode?.identifier
+                          .lowercased() == targetPrimary
+                {
+                    score += 60
+                }
+            } else if let langCode = try? await track.load(.languageCode),
+                      !langCode.isEmpty
+            {
+                let primary = Locale(identifier: langCode).language.languageCode?.identifier
+                    .lowercased() ?? langCode.lowercased()
+                if let targetPrimary, primary == targetPrimary {
+                    score += 60
+                }
+            }
+
+            if let targetName, !targetName.isEmpty,
+               let common = try? await track.load(.commonMetadata)
+            {
+                let titleItems = AVMetadataItem.metadataItems(
+                    from: common,
+                    filteredByIdentifier: .commonIdentifierTitle
+                )
+                for item in titleItems {
+                    if let trackTitle = try? await item.load(.stringValue)?
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .lowercased()
+                    {
+                        if trackTitle == targetName {
+                            score += 80
+                        } else if trackTitle.contains(targetName) || targetName
+                            .contains(trackTitle)
+                        {
+                            score += 40
+                        }
+                    }
+                }
+            }
+
+            if let enabled = try? await track.load(.isEnabled), enabled {
+                score += 10
+            }
+
+            if score > bestScore {
+                bestScore = score
+                bestTrack = track
+            }
+        }
+
+        return bestTrack ?? tracks.first
+    }
+
+    private static func selectionKey(
+        for playerItem: AVPlayerItem,
+        option: AVMediaSelectionOption?
+    ) -> String {
+        let itemID = UInt(bitPattern: ObjectIdentifier(playerItem))
+        guard let option else { return "\(itemID)|__default__" }
+        let optID = UInt(bitPattern: ObjectIdentifier(option))
+        let tag = option.extendedLanguageTag ?? ""
+        return "\(itemID)|\(optID)|\(tag)|\(option.displayName)"
+    }
+
+    @MainActor
+    private static func makeDescriptor(
+        from option: AVMediaSelectionOption
+    ) -> AKHLSSubtitleExtractor.SelectedTrackDescriptor {
+        AKHLSSubtitleExtractor.SelectedTrackDescriptor(
+            displayName: option.displayName,
+            languageTag: option.extendedLanguageTag ?? option.locale?.identifier,
+            isForced: option.hasMediaCharacteristic(.containsOnlyForcedSubtitles),
+            isClosedCaptionOrSDH: option
+                .hasMediaCharacteristic(.transcribesSpokenDialogForAccessibility)
+        )
+    }
+
+    private func extractHTTPHeaders(from options: [String: Any]?) -> [String: String] {
+        var headers = options?["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:]
+        if let cookies = options?[AVURLAssetHTTPCookiesKey] as? [HTTPCookie], !cookies.isEmpty {
+            let cookieHeaders = HTTPCookie.requestHeaderFields(with: cookies)
+            for (field, value) in cookieHeaders where headers[field] == nil {
+                headers[field] = value
+            }
+        }
+        return headers
     }
 
     // MARK: - Private Processing

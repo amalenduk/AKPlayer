@@ -57,4 +57,6 @@ protocol AKSubtitleOutputLifecycleManaging: AnyObject, Sendable {
     func attach(to playerItem: AVPlayerItem)
     func detach(from playerItem: AVPlayerItem?)
     func resetSession()
+    func syncExtractionForSelectedTrack(forceRestart: Bool)
+    func didExplicitlyDeselectLegibleTrack()
 }

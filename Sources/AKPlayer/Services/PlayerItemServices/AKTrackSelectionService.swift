@@ -353,9 +353,21 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
         let resolved = try await selectedTrack(for: type)
         let didChange = recordAndBroadcastIfChanged(resolved, for: type)
 
-        if isDeselecting || didChange, type == .subtitle || type == .closedCaption {
-            mediaManager?.subtitleOutputService.clearCue()
-            mediaManager?.subtitleOutputService.clearCueHistory()
+        if type == .subtitle || type == .closedCaption {
+            let subtitleLifecycle = mediaManager?.subtitleOutputService
+                as? any AKSubtitleOutputLifecycleManaging
+
+            if isDeselecting {
+                subtitleLifecycle?.didExplicitlyDeselectLegibleTrack()
+                mediaManager?.subtitleOutputService.clearCue()
+                mediaManager?.subtitleOutputService.clearCueHistory()
+            } else {
+                if didChange {
+                    mediaManager?.subtitleOutputService.clearCue()
+                    mediaManager?.subtitleOutputService.clearCueHistory()
+                }
+                subtitleLifecycle?.syncExtractionForSelectedTrack(forceRestart: didChange)
+            }
         }
 
         if type == .subtitle {
@@ -488,13 +500,23 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
             .audioDescription,
             .videoAlternative,
         ]
+        var legibleChanged = false
         for type in types {
             if let available = try? await availableTracks(for: type) {
                 recordAndBroadcastAvailableTracksIfChanged(available, for: type)
             }
             if let selected = try? await selectedTrack(for: type) {
-                recordAndBroadcastIfChanged(selected, for: type)
+                let changed = recordAndBroadcastIfChanged(selected, for: type)
+                if changed, type == .subtitle || type == .closedCaption {
+                    legibleChanged = true
+                }
             }
+        }
+
+        if let subtitleLifecycle = mediaManager?.subtitleOutputService
+            as? any AKSubtitleOutputLifecycleManaging
+        {
+            subtitleLifecycle.syncExtractionForSelectedTrack(forceRestart: legibleChanged)
         }
     }
 
