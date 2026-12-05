@@ -223,6 +223,154 @@ struct AKPlayerTests {
         }
     }
 
+    @Test func nowPlayingResolvesURLArtworkAsynchronously() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent(
+                "AKNowPlayingArtworkTests-\(UUID().uuidString)",
+                isDirectory: true
+            )
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // Create a local PNG artwork URL to verify direct download into MPMediaItemArtwork.
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 200,
+                height: 200,
+                bitsPerComponent: 8,
+                bytesPerRow: 200 * 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.setFillColor(CGColor(red: 0.25, green: 0.65, blue: 0.85, alpha: 1.0))
+        context.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+        let cgImage = try #require(context.makeImage())
+
+        #if canImport(UIKit)
+            let pngData = try #require(UIImage(cgImage: cgImage).pngData())
+        #else
+            let pngData = try #require(NSBitmapImageRep(cgImage: cgImage).representation(
+                using: .png,
+                properties: [:]
+            ))
+        #endif
+
+        let coverFileURL = tempDir.appendingPathComponent("cover.png")
+        try pngData.write(to: coverFileURL)
+
+        let queuePlayer = AKQueuePlayer()
+        try await queuePlayer.prepare()
+        let nowPlayingManager = try #require(queuePlayer.nowPlayingManager)
+
+        let mediaURL = try #require(URL(string: "https://example.com/artwork-url-song.mp3"))
+        let track = AKMedia(
+            url: mediaURL,
+            type: .clip,
+            staticMetadata: AKNowPlayableStaticMetadata(
+                assetURL: mediaURL,
+                mediaType: .audio,
+                isLiveStream: false,
+                title: "URL Cover Track",
+                artist: "AKPlayer",
+                artwork: .url(coverFileURL)
+            )
+        )
+        queuePlayer.load(items: [track], startIndex: 0, autoPlay: false)
+        nowPlayingManager.updateNowPlayingInfo()
+
+        var resolved = false
+        for _ in 0 ..< 80 {
+            if let artwork = nowPlayingManager.currentNowPlayingMetadata()?.staticMetadata?.artwork,
+               artwork.mediaItemArtwork != nil,
+               artwork.image != nil
+            {
+                resolved = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(resolved == true)
+
+        nowPlayingManager.stop()
+        #expect(nowPlayingManager.currentNowPlayingMetadata()?.staticMetadata?.artwork?
+            .mediaItemArtwork == nil)
+    }
+
+    @Test @MainActor func audioOutputConfigurationAndApplication() async throws {
+        let defaultConfig = AKPlayerConfiguration()
+        #expect(defaultConfig.isSpatialAudioEnabled == true)
+        #expect(defaultConfig.allowsExternalPlayback == true)
+        #if os(iOS) || os(tvOS) || os(visionOS)
+            #expect(defaultConfig.audioSession.supportsMultichannelContent == true)
+        #endif
+
+        var disabledConfig = AKPlayerConfiguration()
+        disabledConfig.isSpatialAudioEnabled = false
+        disabledConfig.allowsExternalPlayback = false
+        #if os(iOS) || os(tvOS) || os(visionOS)
+            disabledConfig.audioSession.supportsMultichannelContent = false
+            #expect(disabledConfig.audioSession.supportsMultichannelContent == false)
+        #endif
+
+        let defaultPlayer = AKPlayer()
+        #expect(defaultPlayer.player.allowsExternalPlayback == true)
+
+        let disabledPlayer = AKPlayer(configuration: disabledConfig)
+        #expect(disabledPlayer.player.allowsExternalPlayback == false)
+
+        // Generate a tiny silent 0.1s mono PCM WAV file so AKLoadingState resolves cleanly without
+        // network
+        let sampleRate: UInt32 = 44100
+        let sampleCount: UInt32 = 4410
+        let dataSize: UInt32 = sampleCount * 2
+        var wav = Data()
+        wav.append(contentsOf: "RIFF".utf8)
+        withUnsafeBytes(of: UInt32(36 + dataSize).littleEndian) { wav.append(contentsOf: $0) }
+        wav.append(contentsOf: "WAVE".utf8)
+        wav.append(contentsOf: "fmt ".utf8)
+        withUnsafeBytes(of: UInt32(16).littleEndian) { wav.append(contentsOf: $0) }
+        withUnsafeBytes(of: UInt16(1).littleEndian) { wav.append(contentsOf: $0) }
+        withUnsafeBytes(of: UInt16(1).littleEndian) { wav.append(contentsOf: $0) }
+        withUnsafeBytes(of: sampleRate.littleEndian) { wav.append(contentsOf: $0) }
+        withUnsafeBytes(of: UInt32(sampleRate * 2).littleEndian) { wav.append(contentsOf: $0) }
+        withUnsafeBytes(of: UInt16(2).littleEndian) { wav.append(contentsOf: $0) }
+        withUnsafeBytes(of: UInt16(16).littleEndian) { wav.append(contentsOf: $0) }
+        wav.append(contentsOf: "data".utf8)
+        withUnsafeBytes(of: dataSize.littleEndian) { wav.append(contentsOf: $0) }
+        wav.append(Data(count: Int(dataSize)))
+
+        let wavURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("akplayer-spatial-\(UUID().uuidString).wav")
+        try wav.write(to: wavURL)
+        defer { try? FileManager.default.removeItem(at: wavURL) }
+
+        let enabledMedia = AKMedia(url: wavURL, type: .clip)
+        let disabledMedia = AKMedia(url: wavURL, type: .clip)
+
+        try await defaultPlayer.prepare()
+        defaultPlayer.load(media: enabledMedia, autoPlay: false, at: nil)
+
+        try await disabledPlayer.prepare()
+        disabledPlayer.load(media: disabledMedia, autoPlay: false, at: nil)
+
+        for _ in 0 ..< 80 {
+            if defaultPlayer.currentItem != nil, disabledPlayer.currentItem != nil,
+               defaultPlayer.state != .loading, disabledPlayer.state != .loading
+            {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+
+        let enabledItem = try #require(defaultPlayer.currentItem)
+        let disabledItem = try #require(disabledPlayer.currentItem)
+        #expect(enabledItem.allowedAudioSpatializationFormats == .monoStereoAndMultichannel)
+        #expect(disabledItem.allowedAudioSpatializationFormats == [])
+    }
+
     @Test func loadTransitionsThroughStoppedStateWhenActive() async throws {
         let controller = AKPlayerController(
             player: AVPlayer(),

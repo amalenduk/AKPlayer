@@ -56,6 +56,10 @@ import AVFoundation
             _ active: Bool,
             options: AVAudioSession.SetActiveOptions
         ) throws
+
+        /// Configures whether the audio session supports multichannel content over wired HDMI/USB-C
+        /// outputs.
+        func setSupportsMultichannelContent(_ inSupportsMultichannelContent: Bool) throws
     }
 
     // MARK: - AKAudioSessionServiceProtocol Default Implementations
@@ -155,6 +159,12 @@ import AVFoundation
             options: AVAudioSession.CategoryOptions = []
         ) throws {
             try setCategory(category, mode: mode, policy: .default, options: options)
+        }
+
+        /// Configures whether the audio session supports multichannel content over wired HDMI/USB-C
+        /// outputs.
+        public func setSupportsMultichannelContent(_ inSupportsMultichannelContent: Bool) throws {
+            try audioSession.setSupportsMultichannelContent(inSupportsMultichannelContent)
         }
 
         /// Activates or deactivates the underlying audio session.

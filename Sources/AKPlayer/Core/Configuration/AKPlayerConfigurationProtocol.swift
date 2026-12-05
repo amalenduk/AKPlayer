@@ -38,6 +38,10 @@ import Foundation
         /// Defaults to `.default`.
         public var routeSharingPolicy: AVAudioSession.RouteSharingPolicy = .default
 
+        /// Whether wired HDMI/USB-C outputs advertise multichannel audio support on iOS/iPadOS.
+        /// Defaults to `true`.
+        public var supportsMultichannelContent = true
+
         // MARK: - Initialization
 
         /// Initializes a new audio session configuration with customizable options.
@@ -49,18 +53,23 @@ import Foundation
         ///   - categoryOptions: Options refining audio category behavior. Defaults to `[]`.
         ///   - routeSharingPolicy: Route sharing policy for AirPlay/multi-room audio. Defaults to
         /// `.default`.
+        ///   - supportsMultichannelContent: Whether wired multichannel HDMI/USB-C output is
+        /// enabled.
+        /// Defaults to `true`.
         public init(
             category: AVAudioSession.Category = .playback,
             activeOptions: AVAudioSession.SetActiveOptions = [],
             mode: AVAudioSession.Mode = .default,
             categoryOptions: AVAudioSession.CategoryOptions = [],
-            routeSharingPolicy: AVAudioSession.RouteSharingPolicy = .default
+            routeSharingPolicy: AVAudioSession.RouteSharingPolicy = .default,
+            supportsMultichannelContent: Bool = true
         ) {
             self.category = category
             self.activeOptions = activeOptions
             self.mode = mode
             self.categoryOptions = categoryOptions
             self.routeSharingPolicy = routeSharingPolicy
+            self.supportsMultichannelContent = supportsMultichannelContent
         }
     }
 
@@ -76,7 +85,8 @@ import Foundation
                 lhs.activeOptions.rawValue == rhs.activeOptions.rawValue &&
                 lhs.mode == rhs.mode &&
                 lhs.categoryOptions.rawValue == rhs.categoryOptions.rawValue &&
-                lhs.routeSharingPolicy == rhs.routeSharingPolicy
+                lhs.routeSharingPolicy == rhs.routeSharingPolicy &&
+                lhs.supportsMultichannelContent == rhs.supportsMultichannelContent
         }
     }
 
@@ -88,6 +98,7 @@ import Foundation
             hasher.combine(mode)
             hasher.combine(categoryOptions.rawValue)
             hasher.combine(routeSharingPolicy)
+            hasher.combine(supportsMultichannelContent)
         }
     }
 #elseif os(macOS)
@@ -158,6 +169,15 @@ public protocol AKPlayerConfigurationProtocol: Sendable {
     /// Defaults
     /// to `false`.
     var isDialogueClarityEnabled: Bool { get set }
+
+    /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    /// Defaults to `true`.
+    var isSpatialAudioEnabled: Bool { get set }
+
+    /// Indicates whether `AVPlayer` allows external AirPlay video playback
+    /// (`allowsExternalPlayback`).
+    /// Defaults to `true`.
+    var allowsExternalPlayback: Bool { get set }
 
     /// The playback rate multiplier applied during detected silent intervals when Smart Speed is
     /// enabled. Defaults to `2.0`.

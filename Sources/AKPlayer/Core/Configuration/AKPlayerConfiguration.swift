@@ -69,6 +69,15 @@ public struct AKPlayerConfiguration: AKPlayerConfigurationProtocol, Sendable, Eq
     /// Defaults to `false`.
     public var isDialogueClarityEnabled: Bool
 
+    /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    /// Defaults to `true`.
+    public var isSpatialAudioEnabled: Bool
+
+    /// Indicates whether `AVPlayer` allows external AirPlay video playback
+    /// (`allowsExternalPlayback`).
+    /// Defaults to `true`.
+    public var allowsExternalPlayback: Bool
+
     /// The playback rate multiplier applied during detected silent intervals when Smart Speed is
     /// enabled.
     /// Defaults to `2.0`.
@@ -228,6 +237,8 @@ public struct AKPlayerConfiguration: AKPlayerConfigurationProtocol, Sendable, Eq
         audioBoost: Float = 1.0,
         isSmartSpeedEnabled: Bool = false,
         isDialogueClarityEnabled: Bool = false,
+        isSpatialAudioEnabled: Bool = true,
+        allowsExternalPlayback: Bool = true,
         smartSpeedRate: Float = 2.0,
         silenceThresholdRMS: Float = 0.01,
         silenceDurationThreshold: TimeInterval = 0.15,
@@ -261,6 +272,8 @@ public struct AKPlayerConfiguration: AKPlayerConfigurationProtocol, Sendable, Eq
         self.audioBoost = audioBoost
         self.isSmartSpeedEnabled = isSmartSpeedEnabled
         self.isDialogueClarityEnabled = isDialogueClarityEnabled
+        self.isSpatialAudioEnabled = isSpatialAudioEnabled
+        self.allowsExternalPlayback = allowsExternalPlayback
         self.smartSpeedRate = smartSpeedRate
         self.silenceThresholdRMS = silenceThresholdRMS
         self.silenceDurationThreshold = silenceDurationThreshold

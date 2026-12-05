@@ -632,6 +632,9 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
                 policy: configuration.audioSession.routeSharingPolicy,
                 options: configuration.audioSession.categoryOptions
             )
+            try? audioSessionService.setSupportsMultichannelContent(
+                configuration.audioSession.supportsMultichannelContent
+            )
             try audioSessionService.activate(
                 true,
                 options: configuration.audioSession.activeOptions

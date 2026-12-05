@@ -8,7 +8,13 @@
 
 import AVFoundation
 import Foundation
+import ImageIO
 import MediaPlayer
+#if canImport(UIKit)
+    import UIKit
+#elseif canImport(AppKit)
+    import AppKit
+#endif
 
 extension MPNowPlayingInfoLanguageOptionGroup: @retroactive @unchecked Sendable {}
 extension MPNowPlayingInfoLanguageOption: @retroactive @unchecked Sendable {}
@@ -114,6 +120,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
     private var chaptersObservationTask: Task<Void, Never>?
     /// Active task observing track selection updates.
     private var trackSelectionObservationTask: Task<Void, Never>?
+    /// Active task resolving `.url` or oversized `.data` artwork for Now Playing display.
+    private var artworkFetchTask: Task<Void, Never>?
 
     /// Cached currently active language options for Now Playing info.
     private var cachedCurrentLanguageOptions: [MPNowPlayingInfoLanguageOption]?
@@ -121,6 +129,24 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
     private var cachedAvailableLanguageOptionGroups: [MPNowPlayingInfoLanguageOptionGroup]?
     /// Cached media track groups extracted from the active playable item.
     private var cachedTrackGroups: [AKMediaTrackGroup]?
+
+    /// Cached Now Playing `MPMediaItemArtwork` keyed by URL/data identity to avoid repeated
+    /// decoding on `timeDidChange`.
+    private var cachedNowPlayingArtwork: (key: String, mediaArtwork: MPMediaItemArtwork)?
+    /// Key currently being fetched so frequent time updates do not cancel an in-flight download.
+    private var inFlightArtworkKey: String?
+    /// Last failed artwork key for the active item so failed lookups are not retried every tick.
+    private var failedArtworkKey: String?
+
+    /// Shared URLSession tuned for artwork fetches.
+    private static let artworkURLSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 15
+        config.requestCachePolicy = .returnCacheDataElseLoad
+        config.urlCache = URLCache.shared
+        return URLSession(configuration: config)
+    }()
 
     // MARK: - Init & Deinit
 
@@ -152,6 +178,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         chaptersObservationTask = nil
         trackSelectionObservationTask?.cancel()
         trackSelectionObservationTask = nil
+        artworkFetchTask?.cancel()
+        artworkFetchTask = nil
         AKLogger.logDeinit(
             String(describing: Self.self),
             pointer: Unmanaged.passUnretained(self)
@@ -193,6 +221,7 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         chaptersObservationTask = nil
         trackSelectionObservationTask?.cancel()
         trackSelectionObservationTask = nil
+        clearCachedArtwork()
 
         clearCachedLanguageOptions()
         session.clearNowPlayingPlaybackInfo()
@@ -207,6 +236,12 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         else {
             session.clearNowPlayingPlaybackInfo()
             return
+        }
+
+        if let currentMedia = playerManager.currentMedia {
+            let rawArtwork = currentMedia.staticMetadata?.artwork ?? currentMedia.metadataProvider
+                .staticMetadata.artwork
+            scheduleArtworkResolutionIfNeeded(for: rawArtwork)
         }
 
         session.setNowPlayingInfo(metadata)
@@ -265,8 +300,18 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         let extracted = currentMedia.metadataProvider.staticMetadata
         let custom = currentMedia.staticMetadata
 
-        // Artwork resolution: custom -> extracted
-        let resolvedArtwork: Artwork? = custom?.artwork ?? extracted.artwork
+        // Artwork resolution: custom -> extracted, preferring cached downsampled MPMediaItemArtwork
+        let rawArtwork: Artwork? = custom?.artwork ?? extracted.artwork
+        let resolvedArtwork: Artwork? = if let rawArtwork,
+                                           let artworkKey = Self.artworkCacheKey(for: rawArtwork),
+                                           cachedNowPlayingArtwork?.key == artworkKey,
+                                           let cachedMediaArtwork = cachedNowPlayingArtwork?
+                                           .mediaArtwork
+        {
+            .artwork(cachedMediaArtwork)
+        } else {
+            rawArtwork
+        }
 
         let defaultMediaType: MPNowPlayingInfoMediaType = {
             guard let currentMedia = playerManager?.currentMedia else { return .none }
@@ -380,6 +425,7 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
 
                 switch event {
                 case let .mediaDidChange(newMedia):
+                    clearCachedArtwork()
                     clearCachedLanguageOptions()
                     observeMediaEvents(for: newMedia)
                     updateNowPlayingInfo()
@@ -485,6 +531,133 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         cachedCurrentLanguageOptions = nil
         cachedAvailableLanguageOptionGroups = nil
         cachedTrackGroups = nil
+    }
+
+    // MARK: - Private Async Artwork Resolution
+
+    private func clearCachedArtwork() {
+        artworkFetchTask?.cancel()
+        artworkFetchTask = nil
+        inFlightArtworkKey = nil
+        cachedNowPlayingArtwork = nil
+        failedArtworkKey = nil
+    }
+
+    private static func artworkCacheKey(for artwork: Artwork) -> String? {
+        switch artwork {
+        case let .url(url):
+            return "u:\(url.isFileURL ? url.standardizedFileURL.absoluteString : url.absoluteString)"
+        case let .data(data):
+            var hash: UInt64 = 14_695_981_039_346_656_037
+            let count = data.count
+            hash = (hash ^ UInt64(truncatingIfNeeded: count)) &* 1_099_511_628_211
+            if count > 0 {
+                let sampleCount = min(32, count)
+                for i in 0 ..< sampleCount {
+                    let index = sampleCount == count ? i : (i * (count - 1)) / (sampleCount - 1)
+                    hash = (hash ^ UInt64(data[index])) &* 1_099_511_628_211
+                }
+            }
+            return "d:\(count):\(String(hash, radix: 16))"
+        case .image, .artwork:
+            return nil
+        }
+    }
+
+    private func scheduleArtworkResolutionIfNeeded(for artwork: Artwork?) {
+        guard let artwork, let key = Self.artworkCacheKey(for: artwork) else { return }
+        if cachedNowPlayingArtwork?
+            .key == key || failedArtworkKey == key || inFlightArtworkKey == key
+        {
+            return
+        }
+
+        switch artwork {
+        case .url, .data:
+            break
+        case .image, .artwork:
+            return
+        }
+
+        artworkFetchTask?.cancel()
+        inFlightArtworkKey = key
+
+        artworkFetchTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let cgImage = await Task.detached(priority: .utility) { () -> CGImage? in
+                guard !Task.isCancelled else { return nil }
+                let rawData: Data? = switch artwork {
+                case let .data(data):
+                    data
+                case let .url(url):
+                    await Self.fetchArtworkData(from: url)
+                case .image, .artwork:
+                    nil
+                }
+                guard let rawData, !Task.isCancelled else { return nil }
+                return Self.downsampleCGImage(from: rawData, maxPixelSize: 600)
+            }.value
+
+            guard !Task.isCancelled, self.inFlightArtworkKey == key else { return }
+            self.inFlightArtworkKey = nil
+
+            if let cgImage {
+                #if os(macOS)
+                    let platformImage = NSImage(
+                        cgImage: cgImage,
+                        size: NSSize(width: cgImage.width, height: cgImage.height)
+                    )
+                #else
+                    let platformImage = UIImage(cgImage: cgImage)
+                #endif
+                let boundsSize = (platformImage.size.width > 0 && platformImage.size.height > 0)
+                    ? platformImage.size
+                    : CGSize(width: 300, height: 300)
+                let mpArtwork = MPMediaItemArtwork(boundsSize: boundsSize) { _ in platformImage }
+                self.cachedNowPlayingArtwork = (key, mpArtwork)
+                self.updateNowPlayingInfo()
+            } else {
+                self.failedArtworkKey = key
+            }
+        }
+    }
+
+    private nonisolated static func fetchArtworkData(from url: URL) async -> Data? {
+        if url.isFileURL {
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            return try? Data(contentsOf: url)
+        }
+        do {
+            let (data, response) = try await artworkURLSession.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
+                return nil
+            }
+            return data
+        } catch {
+            return nil
+        }
+    }
+
+    private nonisolated static func downsampleCGImage(
+        from data: Data,
+        maxPixelSize: Int
+    ) -> CGImage? {
+        guard !data.isEmpty else { return nil }
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithData(
+            data as CFData,
+            sourceOptions as CFDictionary
+        )
+        else {
+            return nil
+        }
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(64, maxPixelSize),
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary)
     }
 
     // MARK: - Private Remote Commands Setup

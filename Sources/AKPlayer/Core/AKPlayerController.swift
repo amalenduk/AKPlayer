@@ -351,6 +351,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         }
         self.player = player
         self.configuration = configuration
+        player.allowsExternalPlayback = configuration.allowsExternalPlayback
         self._audioTimePitchAlgorithm = configuration.audioTimePitchAlgorithm
         self._audioBoost = configuration.audioBoost
         self._isSmartSpeedEnabled = configuration.isSmartSpeedEnabled
