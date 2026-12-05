@@ -33,7 +33,8 @@ public struct AKChapter: Equatable, Identifiable, @unchecked Sendable {
     /// The playback time range of this chapter.
     public let timeRange: CMTimeRange
 
-    /// Unified artwork source associated with this chapter (`.data`, `.image`, `.url`, or `.artwork`).
+    /// Unified artwork source associated with this chapter (`.data`, `.image`, `.url`, or
+    /// `.artwork`).
     public let artwork: Artwork?
 
     // MARK: - Computed Properties
@@ -109,16 +110,5 @@ public struct AKChapter: Equatable, Identifiable, @unchecked Sendable {
         guard currentSeconds.isFinite, !currentSeconds.isNaN else { return duration }
         let remaining = endTime - currentSeconds
         return max(0, remaining)
-    }
-
-    // MARK: - Equatable
-
-    /// Returns a boolean value indicating whether two chapters are identical.
-    public static func == (lhs: AKChapter, rhs: AKChapter) -> Bool {
-        lhs.id == rhs.id &&
-            lhs.index == rhs.index &&
-            lhs.title == rhs.title &&
-            lhs.timeRange == rhs.timeRange &&
-            lhs.artwork == rhs.artwork
     }
 }
