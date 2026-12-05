@@ -82,6 +82,14 @@ public extension Artwork {
         }
     }
 
+    /// The raw binary image data if configured as `.data`.
+    var data: Data? {
+        if case let .data(data) = self {
+            return data
+        }
+        return nil
+    }
+
     /// The remote artwork URL if configured as a URL.
     var url: URL? {
         if case let .url(u) = self {

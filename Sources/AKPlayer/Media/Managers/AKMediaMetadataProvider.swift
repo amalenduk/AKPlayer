@@ -274,10 +274,8 @@ public final class AKMediaMetadataProvider: AKMediaMetadataProviderProtocol,
             case .commonKeyAuthor:
                 meta.composer = try? await item.load(.stringValue)
             case .commonKeyArtwork:
-                if let data = try? await item.load(.dataValue),
-                   let image = AKPlatformImage(data: data)
-                {
-                    meta.artwork = .image(image)
+                if let data = try? await item.load(.dataValue), !data.isEmpty {
+                    meta.artwork = .data(data)
                 }
             case .commonKeySubject:
                 meta.genre = try? await item.load(.stringValue)
@@ -386,10 +384,8 @@ public final class AKMediaMetadataProvider: AKMediaMetadataProviderProtocol,
         case "COMM" where meta.descriptionText == nil:
             meta.descriptionText = try? await item.load(.stringValue)
         case "APIC" where meta.artwork == nil:
-            if let data = try? await item.load(.dataValue),
-               let image = AKPlatformImage(data: data)
-            {
-                meta.artwork = .image(image)
+            if let data = try? await item.load(.dataValue), !data.isEmpty {
+                meta.artwork = .data(data)
             }
         default:
             break
@@ -439,10 +435,8 @@ public final class AKMediaMetadataProvider: AKMediaMetadataProviderProtocol,
         case "cprt" where meta.copyrights == nil:
             meta.copyrights = try? await item.load(.stringValue)
         case "covr" where meta.artwork == nil:
-            if let data = try? await item.load(.dataValue),
-               let image = AKPlatformImage(data: data)
-            {
-                meta.artwork = .image(image)
+            if let data = try? await item.load(.dataValue), !data.isEmpty {
+                meta.artwork = .data(data)
             }
         case "trkn" where meta.trackNumber == nil:
             if let data = try? await item.load(.dataValue), data.count >= 6 {

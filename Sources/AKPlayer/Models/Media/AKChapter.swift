@@ -33,11 +33,8 @@ public struct AKChapter: Equatable, Identifiable, @unchecked Sendable {
     /// The playback time range of this chapter.
     public let timeRange: CMTimeRange
 
-    /// Chapter thumbnail or visual artwork image.
-    public let artworkImage: AKPlatformImage?
-
-    /// Raw binary data of the chapter artwork image.
-    public let artworkData: Data?
+    /// Unified artwork source associated with this chapter (`.data`, `.image`, `.url`, or `.artwork`).
+    public let artwork: Artwork?
 
     // MARK: - Computed Properties
 
@@ -67,22 +64,19 @@ public struct AKChapter: Equatable, Identifiable, @unchecked Sendable {
     ///   - index: The 0-based chapter index.
     ///   - title: The chapter title.
     ///   - timeRange: The playback time range of the chapter.
-    ///   - artworkImage: Optional chapter artwork image.
-    ///   - artworkData: Optional raw binary artwork data.
+    ///   - artwork: Optional unified chapter artwork payload.
     public init(
         id: Int,
         index: Int,
         title: String,
         timeRange: CMTimeRange,
-        artworkImage: AKPlatformImage? = nil,
-        artworkData: Data? = nil
+        artwork: Artwork? = nil
     ) {
         self.id = id
         self.index = index
         self.title = title
         self.timeRange = timeRange
-        self.artworkData = artworkData
-        self.artworkImage = artworkImage ?? artworkData.flatMap { AKPlatformImage(data: $0) }
+        self.artwork = artwork
     }
 
     // MARK: - Helper Methods
@@ -125,6 +119,6 @@ public struct AKChapter: Equatable, Identifiable, @unchecked Sendable {
             lhs.index == rhs.index &&
             lhs.title == rhs.title &&
             lhs.timeRange == rhs.timeRange &&
-            lhs.artworkData == rhs.artworkData
+            lhs.artwork == rhs.artwork
     }
 }

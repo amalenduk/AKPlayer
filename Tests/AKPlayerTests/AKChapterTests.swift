@@ -43,6 +43,18 @@ struct AKChapterTests {
         let midTime = CMTime(seconds: 25, preferredTimescale: 600)
         #expect(chapter.progress(at: midTime) == 0.5)
         #expect(chapter.timeRemaining(at: midTime) == 15.0)
+
+        // Unified lazy Artwork payload (.data preserves bytes and decodes on demand)
+        let dataBytes = Data([0x01, 0x02, 0x03])
+        let dataChapter = AKChapter(
+            id: 2,
+            index: 1,
+            title: "Chapter 2: Data Art",
+            timeRange: range,
+            artwork: .data(dataBytes)
+        )
+        #expect(dataChapter.artwork == .data(dataBytes))
+        #expect(dataChapter.artwork?.data == dataBytes)
     }
 
     @Test func chapterServiceQueries() throws {

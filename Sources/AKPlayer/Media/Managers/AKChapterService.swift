@@ -216,8 +216,7 @@ public final class AKChapterService: AKChapterServiceProtocol, AKChapterLifecycl
                 group.addTask {
                     guard !Task.isCancelled else { return nil }
                     var chapterTitle: String?
-                    var artworkData: Data?
-                    var artworkImage: AKPlatformImage?
+                    var artwork: Artwork?
 
                     for item in groupItem.items {
                         if item.commonKey == .commonKeyTitle || item
@@ -227,9 +226,8 @@ public final class AKChapterService: AKChapterServiceProtocol, AKChapterLifecycl
                         } else if item.commonKey == .commonKeyArtwork || item
                             .identifier == .commonIdentifierArtwork
                         {
-                            if let data = try? await item.load(.dataValue) {
-                                artworkData = data
-                                artworkImage = AKPlatformImage(data: data)
+                            if let data = try? await item.load(.dataValue), !data.isEmpty {
+                                artwork = .data(data)
                             }
                         }
                     }
@@ -240,8 +238,7 @@ public final class AKChapterService: AKChapterServiceProtocol, AKChapterLifecycl
                         index: index,
                         title: finalTitle,
                         timeRange: groupItem.timeRange,
-                        artworkImage: artworkImage,
-                        artworkData: artworkData
+                        artwork: artwork
                     )
                 }
             }
