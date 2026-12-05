@@ -147,6 +147,15 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// Whether Dialogue Clarity (voice boost & background suppression) is enabled.
     public private(set) var isDialogueClarityEnabled: Bool
 
+    /// Whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    public private(set) var isSpatialAudioEnabled: Bool
+
+    /// Whether `AVPlayer` allows external AirPlay video playback (`allowsExternalPlayback`).
+    public private(set) var allowsExternalPlayback: Bool
+
+    /// Whether wired HDMI/USB-C outputs advertise multichannel audio support.
+    public private(set) var supportsMultichannelContent: Bool
+
     /// The playback rate multiplier applied during detected silent intervals when Smart Speed is
     /// enabled.
     public private(set) var smartSpeedRate: Float
@@ -396,6 +405,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         audioBoost = player.audioBoost
         isSmartSpeedEnabled = player.isSmartSpeedEnabled
         isDialogueClarityEnabled = player.isDialogueClarityEnabled
+        isSpatialAudioEnabled = player.isSpatialAudioEnabled
+        allowsExternalPlayback = player.allowsExternalPlayback
+        supportsMultichannelContent = player.supportsMultichannelContent
         smartSpeedRate = player.smartSpeedRate
         smartSpeedSavedTime = player.smartSpeedSavedTime
         spectrumBands = player.spectrumBands
@@ -797,6 +809,24 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         isDialogueClarityEnabled = player.isDialogueClarityEnabled
     }
 
+    /// Sets whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    public func setSpatialAudioEnabled(_ isEnabled: Bool) {
+        player.setSpatialAudioEnabled(isEnabled)
+        isSpatialAudioEnabled = player.isSpatialAudioEnabled
+    }
+
+    /// Sets whether `AVPlayer` allows external AirPlay video playback (`allowsExternalPlayback`).
+    public func setAllowsExternalPlayback(_ isAllowed: Bool) {
+        player.setAllowsExternalPlayback(isAllowed)
+        allowsExternalPlayback = player.allowsExternalPlayback
+    }
+
+    /// Sets whether wired HDMI/USB-C outputs advertise multichannel audio support.
+    public func setSupportsMultichannelContent(_ isSupported: Bool) {
+        player.setSupportsMultichannelContent(isSupported)
+        supportsMultichannelContent = player.supportsMultichannelContent
+    }
+
     /// Sets the Smart Speed rate multiplier applied during detected silence.
     public func setSmartSpeedRate(_ rate: Float) {
         player.smartSpeedRate = rate
@@ -1085,11 +1115,14 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
 
         if newState.isLoaded {
             isLive = currentMedia?.isLive() ?? false
+            updateCanSeek()
             if isLive {
                 Task {
                     await jumpToLive()
                 }
             }
+        } else if newState.isPaused || newState.isPlaying || newState.isBuffering {
+            updateCanSeek()
         }
     }
 
@@ -1105,6 +1138,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         currentAdMarker = nil
         isInterstitialActive = false
         currentAdItemIndex = 1
+        updateCanSeek()
     }
 
     private func handleTimeDidChange(_ time: CMTime) {
@@ -1153,6 +1187,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
             if timelineSource == .normal, !isLive {
                 duration = newDuration
             }
+            updateCanSeek()
 
         case let .loadedTimeRangesDidChange(ranges):
             loadedTimeRanges = ranges
@@ -1165,7 +1200,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
                 updateLiveDrift()
             }
 
-        case .stateDidChange(.playerItemLoaded):
+        case .stateDidChange(.playerItemLoaded), .stateDidChange(.readyToPlay):
+            updateCanSeek()
             guard let media = currentMedia else { break }
             refreshCapabilities(for: media)
 

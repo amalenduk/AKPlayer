@@ -216,7 +216,7 @@ public class AKLoadingState: AKBaseState {
         if let item = media.playerItem {
             item.automaticallyPreservesTimeOffsetFromLive = playerController.configuration
                 .automaticallyPreservesTimeOffsetFromLive
-            item.allowedAudioSpatializationFormats = playerController.configuration
+            item.allowedAudioSpatializationFormats = playerController
                 .isSpatialAudioEnabled ? .monoStereoAndMultichannel : []
             item.audioTimePitchAlgorithm = media.audioTimePitchAlgorithm?.avAlgorithm ??
                 playerController.configuration.audioTimePitchAlgorithm.avAlgorithm

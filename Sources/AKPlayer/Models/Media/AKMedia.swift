@@ -45,6 +45,9 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
     /// Optional custom time-pitch algorithm for this media item.
     public let audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm?
 
+    /// Optional canonical identifier used for cross-device watch history and bookmark sync.
+    public let syncID: String?
+
     /// The cache policy for this media item.
     public var cachePolicy: AKMediaCachePolicy = .useCacheIfAvailable
 
@@ -77,6 +80,7 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
     ///   - cacheManager: Optional custom cache manager instance.
     ///   - liveEdgeThreshold: Optional custom live edge threshold in seconds.
     ///   - audioTimePitchAlgorithm: Optional custom time-pitch algorithm.
+    ///   - syncID: Optional canonical identifier for cross-device watch history and bookmark sync.
     public init(
         url: URL,
         type: AKMediaType = .clip,
@@ -90,7 +94,8 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
         cachePolicy: AKMediaCachePolicy = .useCacheIfAvailable,
         cacheManager: (any AKMediaCacheProtocol)? = nil,
         liveEdgeThreshold: TimeInterval? = nil,
-        audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm? = nil
+        audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm? = nil,
+        syncID: String? = nil
     ) {
         self.url = url
         self.type = type
@@ -107,6 +112,7 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
         self.cacheManager = cacheManager
         _liveEdgeThreshold = liveEdgeThreshold
         self.audioTimePitchAlgorithm = audioTimePitchAlgorithm
+        self.syncID = syncID
     }
 
     /// Initializes a media item with a pre-configured `AVURLAsset` (e.g. for FairPlay DRM, custom
@@ -123,6 +129,7 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
     ///   - cacheManager: Optional custom cache manager instance. Defaults to `nil`.
     ///   - liveEdgeThreshold: Optional custom live edge threshold in seconds. Defaults to `nil`.
     ///   - audioTimePitchAlgorithm: Optional custom time-pitch algorithm. Defaults to `nil`.
+    ///   - syncID: Optional canonical identifier for cross-device watch history and bookmark sync.
     public init(
         asset: AVURLAsset,
         type: AKMediaType = .clip,
@@ -133,7 +140,8 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
         cachePolicy: AKMediaCachePolicy = .useCacheIfAvailable,
         cacheManager: (any AKMediaCacheProtocol)? = nil,
         liveEdgeThreshold: TimeInterval? = nil,
-        audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm? = nil
+        audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm? = nil,
+        syncID: String? = nil
     ) {
         url = asset.url
         self.type = type
@@ -150,6 +158,7 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
         self.cacheManager = cacheManager
         _liveEdgeThreshold = liveEdgeThreshold
         self.audioTimePitchAlgorithm = audioTimePitchAlgorithm
+        self.syncID = syncID
     }
 
     /// Initializes a media item with a pre-configured `AVPlayerItem` (e.g. for custom video
@@ -167,6 +176,7 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
     ///   - cacheManager: Optional custom cache manager instance. Defaults to `nil`.
     ///   - liveEdgeThreshold: Optional custom live edge threshold in seconds. Defaults to `nil`.
     ///   - audioTimePitchAlgorithm: Optional custom time-pitch algorithm. Defaults to `nil`.
+    ///   - syncID: Optional canonical identifier for cross-device watch history and bookmark sync.
     @MainActor
     public init(
         playerItem: AVPlayerItem,
@@ -177,7 +187,8 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
         cachePolicy: AKMediaCachePolicy = .useCacheIfAvailable,
         cacheManager: (any AKMediaCacheProtocol)? = nil,
         liveEdgeThreshold: TimeInterval? = nil,
-        audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm? = nil
+        audioTimePitchAlgorithm: AKAudioTimePitchAlgorithm? = nil,
+        syncID: String? = nil
     ) {
         let asset = playerItem.asset as? AVURLAsset
         url = asset?.url ?? URL(fileURLWithPath: "")
@@ -195,6 +206,7 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
         self.cacheManager = cacheManager
         _liveEdgeThreshold = liveEdgeThreshold
         self.audioTimePitchAlgorithm = audioTimePitchAlgorithm
+        self.syncID = syncID
     }
 
     deinit {

@@ -228,6 +228,27 @@ public class AKPlayerController: AKPlayerControllerProtocol {
     /// Stored runtime Dialogue Clarity enable state.
     private var _isDialogueClarityEnabled: Bool
 
+    /// Stored runtime Spatial Audio / Dolby Atmos rendering preference.
+    private var _isSpatialAudioEnabled: Bool
+
+    /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled for current and future
+    /// loaded items.
+    public var isSpatialAudioEnabled: Bool {
+        get { _isSpatialAudioEnabled }
+        set {
+            _isSpatialAudioEnabled = newValue
+            currentItem?.allowedAudioSpatializationFormats =
+                newValue ? .monoStereoAndMultichannel : []
+        }
+    }
+
+    /// Indicates whether `AVPlayer` allows external AirPlay video playback
+    /// (`allowsExternalPlayback`).
+    public var allowsExternalPlayback: Bool {
+        get { player.allowsExternalPlayback }
+        set { player.allowsExternalPlayback = newValue }
+    }
+
     /// Stored runtime Smart Speed rate multiplier.
     private var _smartSpeedRate: Float
 
@@ -356,6 +377,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         self._audioBoost = configuration.audioBoost
         self._isSmartSpeedEnabled = configuration.isSmartSpeedEnabled
         self._isDialogueClarityEnabled = configuration.isDialogueClarityEnabled
+        self._isSpatialAudioEnabled = configuration.isSpatialAudioEnabled
         self._smartSpeedRate = configuration.smartSpeedRate
 
         playerRateObserver = AKPlayerRateObserver(with: player)

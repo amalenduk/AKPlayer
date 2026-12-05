@@ -47,6 +47,9 @@ public protocol AKPlayable: AnyObject, Equatable, CustomStringConvertible, Ident
     /// Optional static Now Playing metadata associated with the media.
     var staticMetadata: (any AKNowPlayableStaticMetadataProtocol)? { get }
 
+    /// Optional canonical identifier used for cross-device watch history and bookmark sync.
+    var syncID: String? { get }
+
     /// The cache policy for this media item.
     var cachePolicy: AKMediaCachePolicy { get }
 
@@ -117,6 +120,11 @@ public extension AKPlayable {
 
     /// Default static Now Playing metadata (returns `nil`).
     var staticMetadata: (any AKNowPlayableStaticMetadataProtocol)? {
+        nil
+    }
+
+    /// Default cross-device sync identifier (returns `nil`).
+    var syncID: String? {
         nil
     }
 

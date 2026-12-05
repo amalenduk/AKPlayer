@@ -159,6 +159,21 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
         isDialogueClarityEnabled = isEnabled
     }
 
+    /// Sets whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    public func setSpatialAudioEnabled(_ isEnabled: Bool) {
+        isSpatialAudioEnabled = isEnabled
+    }
+
+    /// Sets whether `AVPlayer` allows external AirPlay video playback (`allowsExternalPlayback`).
+    public func setAllowsExternalPlayback(_ isAllowed: Bool) {
+        allowsExternalPlayback = isAllowed
+    }
+
+    /// Sets whether wired HDMI/USB-C outputs advertise multichannel audio support.
+    public func setSupportsMultichannelContent(_ isSupported: Bool) {
+        supportsMultichannelContent = isSupported
+    }
+
     /// Sets the Smart Speed rate multiplier applied during detected silent intervals.
     public func setSmartSpeedRate(_ rate: Float) {
         smartSpeedRate = rate
@@ -182,6 +197,25 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
     public var isDialogueClarityEnabled: Bool {
         get { manager.isDialogueClarityEnabled }
         set { manager.isDialogueClarityEnabled = newValue }
+    }
+
+    /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    public var isSpatialAudioEnabled: Bool {
+        get { manager.isSpatialAudioEnabled }
+        set { manager.isSpatialAudioEnabled = newValue }
+    }
+
+    /// Indicates whether `AVPlayer` allows external AirPlay video playback
+    /// (`allowsExternalPlayback`).
+    public var allowsExternalPlayback: Bool {
+        get { manager.allowsExternalPlayback }
+        set { manager.allowsExternalPlayback = newValue }
+    }
+
+    /// Indicates whether wired HDMI/USB-C outputs advertise multichannel audio support.
+    public var supportsMultichannelContent: Bool {
+        get { manager.supportsMultichannelContent }
+        set { manager.supportsMultichannelContent = newValue }
     }
 
     /// The playback rate multiplier applied during detected silent intervals when Smart Speed is
@@ -574,10 +608,9 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
 
     private func startObservingPlayerEvents() {
         playerEventsTask?.cancel()
+        let managerEvents = manager.events
 
         playerEventsTask = Task { [weak self] in
-            guard let managerEvents = self?.manager.events else { return }
-
             for await event in managerEvents {
                 guard !Task.isCancelled, let self else { break }
 
@@ -592,10 +625,9 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
 
     private func startObservingInterstitialEvents() {
         interstitialEventsTask?.cancel()
+        let interstitialEvents = interstitialService.events
 
         interstitialEventsTask = Task { [weak self] in
-            guard let interstitialEvents = self?.interstitialService.events else { return }
-
             for await event in interstitialEvents {
                 guard !Task.isCancelled, let self else { break }
 
@@ -609,8 +641,9 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
 
         // Media item lifecycle, tracks, ranges, notifications, metadata, chapters
         // are all unified and emitted through media.events by AKMediaManager.
+        let mediaEvents = media.events
         let mediaTask = Task { [weak self] in
-            for await event in media.events {
+            for await event in mediaEvents {
                 guard !Task.isCancelled, let self else { break }
                 eventBroadcaster.send(.media(event))
             }

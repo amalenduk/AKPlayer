@@ -316,6 +316,7 @@ struct AKPlayerTests {
         #endif
 
         let defaultPlayer = AKPlayer()
+        let observableDefaultPlayer = AKPlayerObservable(player: defaultPlayer)
         #expect(defaultPlayer.player.allowsExternalPlayback == true)
 
         let disabledPlayer = AKPlayer(configuration: disabledConfig)
@@ -358,7 +359,9 @@ struct AKPlayerTests {
 
         for _ in 0 ..< 80 {
             if defaultPlayer.currentItem != nil, disabledPlayer.currentItem != nil,
-               defaultPlayer.state != .loading, disabledPlayer.state != .loading
+               defaultPlayer.state != .loading, disabledPlayer.state != .loading,
+               observableDefaultPlayer.state == defaultPlayer.state,
+               observableDefaultPlayer.canSeek
             {
                 break
             }
@@ -369,6 +372,95 @@ struct AKPlayerTests {
         let disabledItem = try #require(disabledPlayer.currentItem)
         #expect(enabledItem.allowedAudioSpatializationFormats == .monoStereoAndMultichannel)
         #expect(disabledItem.allowedAudioSpatializationFormats == [])
+        #expect(defaultPlayer.currentMedia?.canSeek == true)
+        #expect(observableDefaultPlayer.state == defaultPlayer.state)
+        #expect(observableDefaultPlayer.latestEvent != nil)
+        #expect(observableDefaultPlayer.currentMedia != nil)
+        #expect(observableDefaultPlayer.canSeek == true)
+
+        // Mutating audio output preferences at runtime must update active items AND persist
+        // across subsequent media loads (never reverting to immutable `configuration`).
+        observableDefaultPlayer.setSpatialAudioEnabled(false)
+        observableDefaultPlayer.setAllowsExternalPlayback(false)
+        #expect(enabledItem.allowedAudioSpatializationFormats == [])
+        #expect(defaultPlayer.isSpatialAudioEnabled == false)
+        #expect(observableDefaultPlayer.isSpatialAudioEnabled == false)
+        #expect(defaultPlayer.player.allowsExternalPlayback == false)
+        #expect(observableDefaultPlayer.allowsExternalPlayback == false)
+        #expect(defaultPlayer.configuration.isSpatialAudioEnabled == true)
+
+        let reloadedMedia = AKMedia(url: wavURL, type: .clip)
+        defaultPlayer.load(media: reloadedMedia, autoPlay: false, at: nil)
+        for _ in 0 ..< 80 {
+            if let current = defaultPlayer.currentItem,
+               current !== enabledItem,
+               defaultPlayer.state != .loading
+            {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let reloadedItem = try #require(defaultPlayer.currentItem)
+        #expect(reloadedItem !== enabledItem)
+        #expect(reloadedItem.allowedAudioSpatializationFormats == [])
+
+        defaultPlayer.isSpatialAudioEnabled = true
+        #expect(reloadedItem.allowedAudioSpatializationFormats == .monoStereoAndMultichannel)
+
+        #if os(iOS) || os(tvOS) || os(visionOS)
+            final class SpyAudioSessionService: AKAudioSessionServiceProtocol, @unchecked Sendable {
+                let audioSession: AVAudioSession = .sharedInstance()
+                var recordedMultichannelFlags: [Bool] = []
+
+                func setCategory(
+                    _: AVAudioSession.Category,
+                    mode _: AVAudioSession.Mode,
+                    policy _: AVAudioSession.RouteSharingPolicy,
+                    options _: AVAudioSession.CategoryOptions
+                ) throws {}
+
+                func setCategory(
+                    _: AVAudioSession.Category,
+                    mode _: AVAudioSession.Mode,
+                    options _: AVAudioSession.CategoryOptions
+                ) throws {}
+
+                func activate(_: Bool, options _: AVAudioSession.SetActiveOptions) throws {}
+
+                func setSupportsMultichannelContent(_ inSupportsMultichannelContent: Bool) throws {
+                    recordedMultichannelFlags.append(inSupportsMultichannelContent)
+                }
+            }
+
+            let spyAudioSession = SpyAudioSessionService()
+            let sessionPlayer = AKPlayer(
+                configuration: AKPlayerConfiguration(),
+                audioSessionService: spyAudioSession
+            )
+            try? await sessionPlayer.prepare()
+            sessionPlayer.setSupportsMultichannelContent(false)
+            #expect(sessionPlayer.supportsMultichannelContent == false)
+            #expect(spyAudioSession.recordedMultichannelFlags.last == false)
+            try? await sessionPlayer.prepare()
+            #expect(spyAudioSession.recordedMultichannelFlags.last == false)
+        #endif
+    }
+
+    @Test @MainActor func mediaSyncIdentifierSupport() throws {
+        let url = try #require(URL(string: "https://example.com/movie.m3u8?token=ephemeral"))
+        let defaultMedia = AKMedia(url: url, type: .clip)
+        #expect(defaultMedia.syncID == nil)
+
+        let syncedMedia = AKMedia(url: url, type: .clip, syncID: "tmdb-550")
+        #expect(syncedMedia.syncID == "tmdb-550")
+
+        let asset = AVURLAsset(url: url)
+        let assetMedia = AKMedia(asset: asset, type: .clip, syncID: "asset-42")
+        #expect(assetMedia.syncID == "asset-42")
+
+        let item = AVPlayerItem(asset: asset)
+        let itemMedia = AKMedia(playerItem: item, type: .clip, syncID: "item-99")
+        #expect(itemMedia.syncID == "item-99")
     }
 
     @Test func loadTransitionsThroughStoppedStateWhenActive() async throws {

@@ -94,6 +94,17 @@ public protocol AKPlayerProtocol: AnyObject, Sendable, AKPlayerActionsProtocol,
     /// Indicates whether Dialogue Clarity (voice boost & background suppression) is enabled.
     var isDialogueClarityEnabled: Bool { get set }
 
+    /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    var isSpatialAudioEnabled: Bool { get set }
+
+    /// Indicates whether `AVPlayer` allows external AirPlay video playback
+    /// (`allowsExternalPlayback`).
+    var allowsExternalPlayback: Bool { get set }
+
+    /// Indicates whether wired HDMI/USB-C outputs advertise multichannel audio support on
+    /// iOS/iPadOS/tvOS/visionOS.
+    var supportsMultichannelContent: Bool { get set }
+
     /// The playback rate multiplier applied during detected silent intervals when Smart Speed is
     /// enabled.
     var smartSpeedRate: Float { get set }
@@ -167,6 +178,27 @@ public extension AKPlayerProtocol {
     /// Sets whether Dialogue Clarity (voice boost & background suppression) is enabled.
     func setDialogueClarityEnabled(_ isEnabled: Bool) {
         isDialogueClarityEnabled = isEnabled
+    }
+
+    /// Sets whether Dolby Atmos / Spatial Audio rendering is enabled for current and future items.
+    func setSpatialAudioEnabled(_ isEnabled: Bool) {
+        isSpatialAudioEnabled = isEnabled
+    }
+
+    /// Sets whether `AVPlayer` allows external AirPlay video playback (`allowsExternalPlayback`).
+    func setAllowsExternalPlayback(_ isAllowed: Bool) {
+        allowsExternalPlayback = isAllowed
+    }
+
+    /// Sets whether wired HDMI/USB-C outputs advertise multichannel content support.
+    func setSupportsMultichannelContent(_ isSupported: Bool) {
+        supportsMultichannelContent = isSupported
+    }
+
+    /// Default no-op fallback for audio-session-agnostic protocol conformers.
+    var supportsMultichannelContent: Bool {
+        get { false }
+        set {}
     }
 
     /// Sets the Smart Speed rate multiplier applied during detected silent intervals.

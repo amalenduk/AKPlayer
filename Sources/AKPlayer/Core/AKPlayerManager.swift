@@ -150,6 +150,36 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
         set { playerController.isDialogueClarityEnabled = newValue }
     }
 
+    /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
+    public var isSpatialAudioEnabled: Bool {
+        get { playerController.isSpatialAudioEnabled }
+        set { playerController.isSpatialAudioEnabled = newValue }
+    }
+
+    /// Indicates whether `AVPlayer` allows external AirPlay video playback
+    /// (`allowsExternalPlayback`).
+    public var allowsExternalPlayback: Bool {
+        get { playerController.allowsExternalPlayback }
+        set { playerController.allowsExternalPlayback = newValue }
+    }
+
+    /// Indicates whether wired HDMI/USB-C outputs advertise multichannel audio support.
+    public var supportsMultichannelContent: Bool {
+        get {
+            #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+                _supportsMultichannelContent
+            #else
+                false
+            #endif
+        }
+        set {
+            #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+                _supportsMultichannelContent = newValue
+                try? audioSessionService.setSupportsMultichannelContent(newValue)
+            #endif
+        }
+    }
+
     /// The playback rate multiplier applied during detected silent intervals when Smart Speed is
     /// enabled.
     public var smartSpeedRate: Float {
@@ -229,6 +259,9 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
     private var isExternalAudioPlaybackDeviceConnected = false
 
     #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        /// Mutable audio session multichannel preference preserved across session re-activations.
+        private var _supportsMultichannelContent: Bool
+
         /// Observer responsible for audio interruption notifications (e.g.,
         /// incoming phone calls).
         private var audioSessionInterruptionObserver: (
@@ -278,6 +311,10 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
             configuration: configuration
         )
         self.audioSessionService = audioSessionService
+        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+            self._supportsMultichannelContent = configuration.audioSession
+                .supportsMultichannelContent
+        #endif
         super.init()
 
         #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
@@ -633,7 +670,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
                 options: configuration.audioSession.categoryOptions
             )
             try? audioSessionService.setSupportsMultichannelContent(
-                configuration.audioSession.supportsMultichannelContent
+                _supportsMultichannelContent
             )
             try audioSessionService.activate(
                 true,
