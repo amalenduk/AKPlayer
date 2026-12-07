@@ -602,24 +602,30 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
             self.inFlightArtworkKey = nil
 
             if let cgImage {
-                #if os(macOS)
-                    let platformImage = NSImage(
-                        cgImage: cgImage,
-                        size: NSSize(width: cgImage.width, height: cgImage.height)
-                    )
-                #else
-                    let platformImage = UIImage(cgImage: cgImage)
-                #endif
-                let boundsSize = (platformImage.size.width > 0 && platformImage.size.height > 0)
-                    ? platformImage.size
-                    : CGSize(width: 300, height: 300)
-                let mpArtwork = MPMediaItemArtwork(boundsSize: boundsSize) { _ in platformImage }
+                let mpArtwork = Self.makeNowPlayingArtwork(from: cgImage)
                 self.cachedNowPlayingArtwork = (key, mpArtwork)
                 self.updateNowPlayingInfo()
             } else {
                 self.failedArtworkKey = key
             }
         }
+    }
+
+    private nonisolated static func makeNowPlayingArtwork(from cgImage: CGImage)
+        -> MPMediaItemArtwork
+    {
+        #if os(macOS)
+            let platformImage = NSImage(
+                cgImage: cgImage,
+                size: NSSize(width: cgImage.width, height: cgImage.height)
+            )
+        #else
+            let platformImage = UIImage(cgImage: cgImage)
+        #endif
+        let boundsSize = (platformImage.size.width > 0 && platformImage.size.height > 0)
+            ? platformImage.size
+            : CGSize(width: 300, height: 300)
+        return MPMediaItemArtwork(boundsSize: boundsSize) { _ in platformImage }
     }
 
     private nonisolated static func fetchArtworkData(from url: URL) async -> Data? {
