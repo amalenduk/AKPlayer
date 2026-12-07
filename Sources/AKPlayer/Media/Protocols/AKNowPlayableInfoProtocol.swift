@@ -168,7 +168,7 @@ public protocol AKNowPlayableStaticMetadataProtocol: Sendable {
     /// Unique service identifier (`MPNowPlayingInfoPropertyServiceIdentifier`).
     var serviceIdentifier: String? { get set }
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// Time ranges for advertisements (`MPNowPlayingInfoPropertyAdTimeRanges`).
         var adTimeRanges: [MPAdTimeRange]? {
             get set
@@ -255,7 +255,7 @@ public extension AKNowPlayableStaticMetadataProtocol {
         get { nil } set {}
     }
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// The default ad time ranges (returns `nil`).
         var adTimeRanges: [MPAdTimeRange]? {
             get { nil } set {}
@@ -343,7 +343,7 @@ public extension AKNowPlayableStaticMetadataProtocol {
             nowPlayingInfo[MPNowPlayingInfoPropertyServiceIdentifier] = serviceIdentifier
         }
 
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             if let adTimeRanges {
                 nowPlayingInfo[MPNowPlayingInfoPropertyAdTimeRanges] = adTimeRanges
             }

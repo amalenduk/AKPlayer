@@ -70,6 +70,13 @@ seekable range instead of the media item's indefinite duration. Set `timelineSou
 to use the timeline that includes scheduled interstitials; it defaults to `.normal`. Track-selection
 methods throw service errors to the caller.
 
+For adaptive HLS resolution control, use the current media's `videoQuality` service or the
+observable's `selectVideoQuality(_:)` method. The service asynchronously discovers rendition
+resolutions through `availableOptions`; each option supplies its dimensions, bitrate metadata, and
+corresponding maximum-resolution preference. Auto is also available. AVPlayer may choose a lower
+rendition based on the stream and network, so selecting a discovered option applies a resolution cap
+and doesn't guarantee an exact rendition. Quality selection is offered for HLS assets.
+
 For playlist playback, use ``AKQueuePlayerObservable``. It inherits the playback and media state
 from ``AKPlayerObservable`` and adds observable queue items, index, repeat and shuffle settings, and
 queue navigation and editing actions. It also observes queue changes made directly through its

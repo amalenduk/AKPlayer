@@ -16,13 +16,13 @@ import AVFoundation
 import Foundation
 import Synchronization
 
-#if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+#if os(iOS) || targetEnvironment(macCatalyst)
 
     // MARK: - AKAudioSessionInterruptionEvent
 
     /// Events emitted during system audio session interruptions.
     public enum AKAudioSessionInterruptionEvent: Sendable, Equatable {
-        #if os(iOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             /// The audio session interruption began with an optional reason.
             case began(reason: AVAudioSession.InterruptionReason? = nil)
         #else
@@ -140,7 +140,7 @@ import Synchronization
 
             switch type {
             case .began:
-                #if os(iOS) || os(visionOS) || targetEnvironment(macCatalyst)
+                #if os(iOS) || targetEnvironment(macCatalyst)
                     var interruptionReason: AVAudioSession.InterruptionReason?
                     if let reasonValue = userInfo[AVAudioSessionInterruptionReasonKey] as? UInt,
                        let reason = AVAudioSession.InterruptionReason(rawValue: reasonValue)

@@ -56,6 +56,11 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         _trackSelectionService
     }
 
+    /// Service responsible for adaptive HLS video-quality preferences.
+    public var videoQualityService: any AKVideoQualityServiceProtocol {
+        _videoQualityService
+    }
+
     /// Service responsible for extracting asset and item metadata.
     public var metadataProvider: any AKMediaMetadataProviderProtocol {
         _metadataProvider
@@ -84,6 +89,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
     private let playerItemInitService: any AKPlayerItemInitServiceProtocol
     private var _seekingThroughMediaService: (any AKSeekingThroughMediaServiceProtocol)!
     private var _trackSelectionService: AKTrackSelectionService!
+    private var _videoQualityService: AKVideoQualityService!
     private var _metadataProvider: AKMediaMetadataProvider!
     private var _chapterService: AKChapterService!
     private var _playerItemNotificationsObserver: AKPlayerItemNotificationsObserver!
@@ -111,6 +117,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         // Direct initialization of child services
         _seekingThroughMediaService = AKSeekingThroughMediaService(mediaManager: self)
         _trackSelectionService = AKTrackSelectionService(mediaManager: self)
+        _videoQualityService = AKVideoQualityService(mediaManager: self)
         _metadataProvider = AKMediaMetadataProvider(mediaManager: self)
         _chapterService = AKChapterService(mediaManager: self)
         _playerItemNotificationsObserver = AKPlayerItemNotificationsObserver(mediaManager: self)
@@ -131,6 +138,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
 
             // 3. Start observing tracks and notifications
             _trackSelectionService.startObserving()
+            _videoQualityService.refreshForCurrentItem()
             _playerItemNotificationsObserver.startObserving(playerItem: customItem)
             _subtitleOutputService.attach(to: customItem)
 
@@ -209,6 +217,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
 
         // Start observing track changes and selections on the active player item
         _trackSelectionService.startObserving()
+        _videoQualityService.refreshForCurrentItem()
 
         // Start observing system notifications on the active player item
         _playerItemNotificationsObserver.startObserving(playerItem: newItem)
@@ -225,6 +234,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         _metadataProvider.resetSession()
         _chapterService.resetSession()
         _trackSelectionService.resetSession()
+        _videoQualityService.refreshForCurrentItem()
         _subtitleOutputService.resetSession()
         _playerItemNotificationsObserver.stopObserving()
     }
@@ -474,6 +484,15 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
             }
         }
 
+        let videoQualityEvents = _videoQualityService.events
+        let videoQualityTask = Task { [weak self] in
+            guard let self else { return }
+            for await event in videoQualityEvents {
+                guard !Task.isCancelled else { break }
+                emit(.videoQuality(event))
+            }
+        }
+
         let notifTask = Task { [weak self] in
             guard let self else { return }
             for await event in _playerItemNotificationsObserver.events {
@@ -506,7 +525,14 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
             }
         }
 
-        childServiceTasks = [trackTask, notifTask, metaTask, chapterTask, subtitleTask]
+        childServiceTasks = [
+            trackTask,
+            videoQualityTask,
+            notifTask,
+            metaTask,
+            chapterTask,
+            subtitleTask,
+        ]
     }
 }
 

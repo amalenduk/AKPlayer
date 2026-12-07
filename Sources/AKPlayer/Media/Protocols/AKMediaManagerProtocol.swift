@@ -40,6 +40,9 @@ public protocol AKMediaManagerProtocol: AnyObject, Sendable {
     /// Service responsible for subtitle and audio track selection management.
     var trackSelectionService: any AKTrackSelectionServiceProtocol { get }
 
+    /// Service responsible for adaptive HLS video-quality preferences.
+    var videoQualityService: any AKVideoQualityServiceProtocol { get }
+
     /// Metadata extraction service for active media assets.
     var metadataProvider: any AKMediaMetadataProviderProtocol { get }
 

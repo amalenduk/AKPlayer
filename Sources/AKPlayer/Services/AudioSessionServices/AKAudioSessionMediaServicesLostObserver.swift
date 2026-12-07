@@ -10,7 +10,7 @@ import AVFoundation
 import Foundation
 import Synchronization
 
-#if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+#if os(iOS) || targetEnvironment(macCatalyst)
 
     // MARK: - AKAudioSessionMediaServicesLostObserverProtocol
 

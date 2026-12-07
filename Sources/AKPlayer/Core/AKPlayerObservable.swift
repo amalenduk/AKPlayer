@@ -277,11 +277,28 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// A description of the latest error while loading or selecting track options.
     public private(set) var trackSelectionError: String?
 
+    /// Quality preferences supported by the current media item.
+    public private(set) var availableVideoQualityPreferences: [AKVideoQualityPreference] = []
+
+    /// HLS rendition resolutions discovered for the current media item.
+    public private(set) var availableVideoQualityOptions: [AKVideoQualityOption] = []
+
+    /// The requested quality preference for the current media item.
+    public private(set) var selectedVideoQualityPreference: AKVideoQualityPreference = .automatic
+
+    /// A description of the latest HLS rendition discovery error.
+    public private(set) var videoQualityDiscoveryError: String?
+
     // MARK: - Convenience Computed Properties
 
     /// The current media's track-selection service.
     public var trackSelectionService: (any AKTrackSelectionServiceProtocol)? {
         currentMedia?.trackSelection
+    }
+
+    /// The current media's adaptive video-quality service.
+    public var videoQualityService: (any AKVideoQualityServiceProtocol)? {
+        currentMedia?.videoQuality
     }
 
     /// The current media's chapter service.
@@ -922,6 +939,22 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         }
     }
 
+    /// Selects an adaptive video-quality preference for the current media.
+    ///
+    /// The requested maximum resolution constrains HLS playback but doesn't guarantee that the
+    /// stream contains a matching rendition.
+    /// - Parameter preference: The preference to apply.
+    /// - Throws: ``AKPlayerError/noItemToPlay`` if there is no current media, or an error from the
+    ///   video-quality service.
+    public func selectVideoQuality(_ preference: AKVideoQualityPreference) async throws {
+        guard let service = videoQualityService else {
+            throw AKPlayerError.noItemToPlay
+        }
+
+        try await service.select(preference)
+        selectedVideoQualityPreference = service.selectedPreference
+    }
+
     private func updateAvailableTracks(_ options: [AKMediaTrackOption], for type: AKTrackType) {
         switch type {
         case .audio:
@@ -1089,6 +1122,10 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
             selectedClosedCaptionTrack = nil
             selectedVideoAlternativeTrack = nil
             selectedAudioDescriptionTrack = nil
+            availableVideoQualityPreferences = []
+            availableVideoQualityOptions = []
+            selectedVideoQualityPreference = .automatic
+            videoQualityDiscoveryError = nil
             currentSubtitleCue = nil
             subtitleCueHistory = []
             isInterstitialActive = false
@@ -1128,6 +1165,10 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
 
     private func handleMediaDidChange(_ media: (any AKPlayable)?) {
         currentMedia = media
+        availableVideoQualityPreferences = media?.videoQuality.availablePreferences ?? []
+        availableVideoQualityOptions = media?.videoQuality.availableOptions ?? []
+        selectedVideoQualityPreference = media?.videoQuality.selectedPreference ?? .automatic
+        videoQualityDiscoveryError = media?.videoQuality.discoveryError
         loopRange = player.loopRange
         metadata = media?.metadataProvider.staticMetadata
         currentSubtitleCue = media?.subtitleOutput.currentCue
@@ -1211,6 +1252,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         case let .trackSelection(trackEvent):
             handleTrackSelection(trackEvent)
 
+        case let .videoQuality(qualityEvent):
+            handleVideoQuality(qualityEvent)
+
         case let .chapter(chapterEvent):
             handleChapter(chapterEvent)
 
@@ -1225,6 +1269,18 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
 
         case .stateDidChange, .timebaseDidChange, .playerItemNotification:
             break
+        }
+    }
+
+    private func handleVideoQuality(_ event: AKVideoQualityEvent) {
+        switch event {
+        case let .availableOptionsDidChange(options):
+            availableVideoQualityOptions = options
+            availableVideoQualityPreferences = videoQualityService?.availablePreferences ?? []
+        case let .selectedPreferenceDidChange(preference):
+            selectedVideoQualityPreference = preference
+        case let .discoveryErrorDidChange(error):
+            videoQualityDiscoveryError = error
         }
     }
 

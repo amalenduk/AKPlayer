@@ -303,14 +303,14 @@ struct AKPlayerTests {
         let defaultConfig = AKPlayerConfiguration()
         #expect(defaultConfig.isSpatialAudioEnabled == true)
         #expect(defaultConfig.allowsExternalPlayback == true)
-        #if os(iOS) || os(tvOS) || os(visionOS)
+        #if os(iOS)
             #expect(defaultConfig.audioSession.supportsMultichannelContent == true)
         #endif
 
         var disabledConfig = AKPlayerConfiguration()
         disabledConfig.isSpatialAudioEnabled = false
         disabledConfig.allowsExternalPlayback = false
-        #if os(iOS) || os(tvOS) || os(visionOS)
+        #if os(iOS)
             disabledConfig.audioSession.supportsMultichannelContent = false
             #expect(disabledConfig.audioSession.supportsMultichannelContent == false)
         #endif
@@ -407,7 +407,7 @@ struct AKPlayerTests {
         defaultPlayer.isSpatialAudioEnabled = true
         #expect(reloadedItem.allowedAudioSpatializationFormats == .monoStereoAndMultichannel)
 
-        #if os(iOS) || os(tvOS) || os(visionOS)
+        #if os(iOS)
             final class SpyAudioSessionService: AKAudioSessionServiceProtocol, @unchecked Sendable {
                 let audioSession: AVAudioSession = .sharedInstance()
                 var recordedMultichannelFlags: [Bool] = []

@@ -343,7 +343,7 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
             releaseDate: custom?.releaseDate ?? extracted.releaseDate,
             descriptionText: custom?.descriptionText ?? extracted.descriptionText
         )
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             staticMetadata.adTimeRanges = custom?.adTimeRanges
         #endif
 

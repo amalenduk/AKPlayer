@@ -9,7 +9,7 @@
 import AVFoundation
 import Foundation
 
-#if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+#if os(iOS) || targetEnvironment(macCatalyst)
 
     // MARK: - AKAudioSessionConfiguration
 

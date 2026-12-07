@@ -81,7 +81,7 @@ public protocol AKNowPlayingSessionProtocol: AnyObject, Sendable {
 public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     // MARK: - System
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// The underlying system MPNowPlayingSession instance for multi-player routing.
         private var nowPlayingSession: MPNowPlayingSession?
     #endif
@@ -92,7 +92,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
 
     /// The remote command center associated with this session.
     public var remoteCommandCenter: MPRemoteCommandCenter {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             return nowPlayingSession?.remoteCommandCenter ?? fallbackRemoteCommandCenter
         #else
             return fallbackRemoteCommandCenter
@@ -101,7 +101,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
 
     /// The now playing info center associated with this session.
     public var nowPlayingInfoCenter: MPNowPlayingInfoCenter {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             return nowPlayingSession?.nowPlayingInfoCenter ?? fallbackNowPlayingInfoCenter
         #else
             return fallbackNowPlayingInfoCenter
@@ -110,7 +110,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
 
     /// Indicates whether the Now Playing session is currently active.
     public var isActive: Bool {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             return nowPlayingSession?.isActive ?? false
         #else
             return true
@@ -137,7 +137,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     /// Initializes a multi-player Now Playing session bound to the provided AVPlayer instances.
     /// - Parameter players: The player instances associated with this session.
     public init(players: [AVPlayer]) {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             let session = MPNowPlayingSession(players: players)
             nowPlayingSession = session
             fallbackRemoteCommandCenter = session.remoteCommandCenter
@@ -156,7 +156,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
         remoteCommandCenter: MPRemoteCommandCenter = .shared(),
         nowPlayingInfoCenter: MPNowPlayingInfoCenter = .default()
     ) {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             nowPlayingSession = nil
         #endif
         fallbackRemoteCommandCenter = remoteCommandCenter
@@ -260,7 +260,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
 
     /// Returns whether the system session can currently become active.
     public func canBecomeActive() -> Bool {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             return nowPlayingSession?.canBecomeActive ?? true
         #else
             return true
@@ -270,7 +270,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     /// Attempts to activate the Now Playing session.
     /// - Returns: `true` if session activation succeeded, `false` otherwise.
     public func becomeActiveIfPossible() async -> Bool {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             guard let systemSession = nowPlayingSession else { return true }
 
             return await withCheckedContinuation { (continuation: CheckedContinuation<
@@ -289,7 +289,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     /// Adds an AVPlayer instance to the multi-player session.
     /// - Parameter player: The player instance to add.
     public func addPlayer(_ player: AVPlayer) {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             nowPlayingSession?.addPlayer(player)
         #endif
     }
@@ -297,7 +297,7 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     /// Removes an AVPlayer instance from the multi-player session.
     /// - Parameter player: The player instance to remove.
     public func removePlayer(_ player: AVPlayer) {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             nowPlayingSession?.removePlayer(player)
         #endif
     }

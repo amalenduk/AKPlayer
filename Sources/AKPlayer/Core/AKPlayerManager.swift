@@ -166,14 +166,14 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
     /// Indicates whether wired HDMI/USB-C outputs advertise multichannel audio support.
     public var supportsMultichannelContent: Bool {
         get {
-            #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+            #if os(iOS) || targetEnvironment(macCatalyst)
                 _supportsMultichannelContent
             #else
                 false
             #endif
         }
         set {
-            #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+            #if os(iOS) || targetEnvironment(macCatalyst)
                 _supportsMultichannelContent = newValue
                 try? audioSessionService.setSupportsMultichannelContent(newValue)
             #endif
@@ -258,7 +258,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
     /// headphones).
     private var isExternalAudioPlaybackDeviceConnected = false
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// Mutable audio session multichannel preference preserved across session re-activations.
         private var _supportsMultichannelContent: Bool
 
@@ -311,13 +311,13 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
             configuration: configuration
         )
         self.audioSessionService = audioSessionService
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             self._supportsMultichannelContent = configuration.audioSession
                 .supportsMultichannelContent
         #endif
         super.init()
 
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             audioSessionInterruptionObserver = AKAudioSessionInterruptionObserver(
                 audioSession: audioSessionService.audioSession
             )
@@ -372,7 +372,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
         try await nowPlayingManager?.start()
 
         startObservers()
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             isExternalAudioPlaybackDeviceConnected =
                 audioSessionRouteChangesObserver.isExternalDeviceConnected()
         #endif
@@ -631,7 +631,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
     /// Subscribes system observers to route changes, interruptions, media
     /// resets, and lifecycle events.
     private func startObservers() {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             audioSessionInterruptionObserver.startObserving()
             audioSessionRouteChangesObserver.startObserving()
             audioSessionMediaServicesWereResetObserver.startObserving()
@@ -641,7 +641,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
 
     /// Unsubscribes active observers from system notifications.
     private func stopObservers() {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             audioSessionInterruptionObserver.stopObserving()
             audioSessionRouteChangesObserver.stopObserving()
             audioSessionMediaServicesWereResetObserver.stopObserving()
@@ -655,7 +655,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
     /// deactivate.
     /// - Throws: Session setup errors thrown by system calls.
     private func setAudioSession(_ active: Bool) throws {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             guard active else {
                 return try audioSessionService.activate(
                     false,
@@ -870,7 +870,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
     }
 
     private func startObservingAudioSessionEvents() {
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        #if os(iOS) || targetEnvironment(macCatalyst)
             audioSessionInterruptionTask?.cancel()
             audioSessionInterruptionTask = Task { [weak self] in
                 guard let stream = self?.audioSessionInterruptionObserver.events else { return }
@@ -901,7 +901,7 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
         #endif
     }
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         private func handleAudioSessionInterruptionEvent(_ event: AKAudioSessionInterruptionEvent) {
             switch event {
             case .began:

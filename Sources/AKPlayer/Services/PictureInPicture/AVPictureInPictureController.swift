@@ -35,14 +35,14 @@ public class AKPictureInPictureController: NSObject {
     /// When `true`, swiping up to the Home Screen automatically transitions the video into PiP.
     public var canStartAutomatically: Bool {
         get {
-            #if os(iOS) || os(visionOS)
+            #if os(iOS)
                 return pipController?.canStartPictureInPictureAutomaticallyFromInline ?? false
             #else
                 return false
             #endif
         }
         set {
-            #if os(iOS) || os(visionOS)
+            #if os(iOS)
                 pipController?.canStartPictureInPictureAutomaticallyFromInline = newValue
             #endif
         }
@@ -81,7 +81,7 @@ public class AKPictureInPictureController: NSObject {
 
         pipController = controller
         controller.delegate = self
-        #if os(iOS) || os(visionOS)
+        #if os(iOS)
             controller.canStartPictureInPictureAutomaticallyFromInline = true
         #endif
     }

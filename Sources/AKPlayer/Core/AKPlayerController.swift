@@ -432,7 +432,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         audioTapObservationTask?.cancel()
         audioTapObservationTask = nil
         eventBroadcaster.finish()
-        #if os(iOS) || os(tvOS) || os(visionOS)
+        #if os(iOS)
             Task { @MainActor in
                 UIApplication.shared.isIdleTimerDisabled = false
             }
@@ -1009,7 +1009,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
     /// Updates the application idle timer (screen sleep) state based on whether
     /// the active playback state is configured in `idleTimerDisabledForStates`.
     private func updateIdleTimer() {
-        #if os(iOS) || os(tvOS) || os(visionOS)
+        #if os(iOS)
             let shouldDisable = configuration.idleTimerDisabledForStates.contains(state)
             if UIApplication.shared.isIdleTimerDisabled != shouldDisable {
                 UIApplication.shared.isIdleTimerDisabled = shouldDisable

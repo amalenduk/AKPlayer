@@ -211,7 +211,7 @@ public struct AKMediaStaticMetadata: @unchecked Sendable {
         )
     }
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// Converts this static metadata payload into an `AKNowPlayableStaticMetadata` instance.
         public func toNowPlayableStaticMetadata(
             defaultURL: URL? = nil,

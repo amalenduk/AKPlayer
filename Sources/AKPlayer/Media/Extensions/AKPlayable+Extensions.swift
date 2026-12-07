@@ -157,6 +157,11 @@ public extension AKPlayable {
         manager.trackSelectionService
     }
 
+    /// Adaptive HLS video-quality preference service.
+    var videoQuality: any AKVideoQualityServiceProtocol {
+        manager.videoQualityService
+    }
+
     /// Seek feasibility checks and execution service.
     var seekingThroughMedia: any AKSeekingThroughMediaServiceProtocol {
         manager.seekingThroughMediaService

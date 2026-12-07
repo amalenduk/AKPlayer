@@ -89,7 +89,7 @@ public struct AKNowPlayableStaticMetadata: AKNowPlayableStaticMetadataProtocol,
     /// Unique service identifier.
     public var serviceIdentifier: String?
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// Time ranges for advertisements.
         public var adTimeRanges: [MPAdTimeRange]?
     #endif
@@ -174,7 +174,7 @@ public struct AKNowPlayableStaticMetadata: AKNowPlayableStaticMetadataProtocol,
         self.descriptionText = descriptionText
     }
 
-    #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+    #if os(iOS) || targetEnvironment(macCatalyst)
         /// Convenience initializer including advertisement time ranges on supported platforms.
         public init(
             assetURL: URL,
