@@ -46,8 +46,11 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
     /// Indicates whether a valid next item exists to play.
     public var canPlayNext: Bool {
+        if repeatMode == .one, currentMedia != nil {
+            return true
+        }
         guard !activeItems.isEmpty, let currentIndex else { return false }
-        if repeatMode == .one || repeatMode == .all {
+        if repeatMode == .all {
             return true
         }
         return currentIndex < activeItems.count - 1
@@ -55,11 +58,17 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
     /// Indicates whether a valid previous item exists to play.
     public var canPlayPrevious: Bool {
-        guard !activeItems.isEmpty, let currentIndex else { return false }
-        if repeatMode == .one || repeatMode == .all {
+        if repeatMode == .one, currentMedia != nil {
             return true
         }
-        return currentIndex > 0 || currentTime.seconds > 3.0
+        if currentTime.seconds > 3.0, currentMedia != nil {
+            return true
+        }
+        guard !activeItems.isEmpty, let currentIndex else { return false }
+        if repeatMode == .all {
+            return true
+        }
+        return currentIndex > 0
     }
 
     // MARK: - Queue Events
@@ -142,19 +151,27 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
     /// Advances playback to the next item in the queue.
     public func next() {
-        guard canPlayNext, let currentIndex else { return }
-
         if repeatMode == .one {
-            Task { await seek(to: .seconds(0)) }
-            play()
+            replayCurrentItem(fromEnd: false)
             return
         }
 
+        guard canPlayNext, let currentIndex else { return }
+
         let nextIndex = currentIndex + 1
         if nextIndex < activeItems.count {
-            load(media: activeItems[nextIndex], autoPlay: true, at: nil)
+            let target = activeItems[nextIndex]
+            if target.url == currentMedia?.url {
+                replayCurrentItem(fromEnd: false)
+            } else {
+                load(media: target, autoPlay: true, at: .seconds(0))
+            }
         } else if repeatMode == .all, let firstItem = activeItems.first {
-            load(media: firstItem, autoPlay: true, at: nil)
+            if firstItem.url == currentMedia?.url {
+                replayCurrentItem(fromEnd: false)
+            } else {
+                load(media: firstItem, autoPlay: true, at: .seconds(0))
+            }
         }
     }
 
@@ -162,23 +179,34 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
     public func previous() {
         // If current position > 3 seconds, restart current track
         if currentTime.seconds > 3.0 {
-            Task { await seek(to: .seconds(0)) }
+            Task { [weak self] in
+                guard let self else { return }
+                _ = await seek(to: .seconds(0))
+            }
+            return
+        }
+
+        if repeatMode == .one {
+            replayCurrentItem(fromEnd: false)
             return
         }
 
         guard canPlayPrevious, let currentIndex else { return }
 
-        if repeatMode == .one {
-            Task { await seek(to: .seconds(0)) }
-            play()
-            return
-        }
-
         let previousIndex = currentIndex - 1
         if previousIndex >= 0 {
-            load(media: activeItems[previousIndex], autoPlay: true, at: nil)
+            let target = activeItems[previousIndex]
+            if target.url == currentMedia?.url {
+                replayCurrentItem(fromEnd: false)
+            } else {
+                load(media: target, autoPlay: true, at: .seconds(0))
+            }
         } else if repeatMode == .all, let lastItem = activeItems.last {
-            load(media: lastItem, autoPlay: true, at: nil)
+            if lastItem.url == currentMedia?.url {
+                replayCurrentItem(fromEnd: false)
+            } else {
+                load(media: lastItem, autoPlay: true, at: .seconds(0))
+            }
         }
     }
 
@@ -186,7 +214,12 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
     /// - Parameter index: Target 0-based queue index.
     public func jumpTo(index: Int) {
         guard activeItems.indices.contains(index) else { return }
-        load(media: activeItems[index], autoPlay: true, at: nil)
+        let target = activeItems[index]
+        if target.url == currentMedia?.url {
+            replayCurrentItem(fromEnd: false)
+        } else {
+            load(media: target, autoPlay: true, at: .seconds(0))
+        }
     }
 
     /// Appends a new item to the end of the queue.
@@ -285,11 +318,33 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
         queueEventBroadcaster.send(event)
     }
 
+    /// Replays the currently loaded item from the beginning.
+    private func replayCurrentItem(fromEnd: Bool) {
+        guard currentMedia != nil else { return }
+        if fromEnd {
+            // AKPausedState(playerItemDidPlayToEndTime: true).play() automatically seeks to .zero and resumes.
+            play()
+        } else {
+            Task { [weak self] in
+                guard let self else { return }
+                _ = await seek(to: .seconds(0))
+                play()
+            }
+        }
+    }
+
     /// Handles automatic advancing or stopping when the active track finishes playing.
     private func handleTrackEnded() {
-        if canPlayNext {
-            next()
+        if repeatMode == .one {
+            replayCurrentItem(fromEnd: true)
+            return
         }
+        guard canPlayNext else { return }
+        if repeatMode == .all, activeItems.count == 1 {
+            replayCurrentItem(fromEnd: true)
+            return
+        }
+        next()
     }
 
     // MARK: - Private Remote Command Handlers
