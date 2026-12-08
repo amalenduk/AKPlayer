@@ -149,7 +149,9 @@ struct AKMediaMetadataTests {
         }
         #expect(observable.currentMedia != nil)
 
-        media.metadataProvider.handleTimedMetadata([frozenItem])
+        let lifecycle = media.metadataProvider as? AKMediaMetadataLifecycleManaging
+        #expect(lifecycle != nil)
+        lifecycle?.handleTimedMetadata([frozenItem])
 
         for _ in 0 ..< 40 {
             if observable.timedMetadata?.count == 1 {
@@ -161,7 +163,7 @@ struct AKMediaMetadataTests {
         let loadedString = try await observable.timedMetadata?.first?.load(.stringValue)
         #expect(loadedString == #"{"title":"Aarav Sharma","subtitle":"Lead Cast"}"#)
 
-        media.metadataProvider.handleTimedMetadata([])
+        lifecycle?.handleTimedMetadata([])
         for _ in 0 ..< 40 {
             if observable.timedMetadata?.isEmpty == true {
                 break
