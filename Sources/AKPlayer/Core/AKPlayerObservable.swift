@@ -1171,6 +1171,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         videoQualityDiscoveryError = media?.videoQuality.discoveryError
         loopRange = player.loopRange
         metadata = media?.metadataProvider.staticMetadata
+        timedMetadata = media?.metadataProvider.timedMetadata
         currentSubtitleCue = media?.subtitleOutput.currentCue
         subtitleCueHistory = media?.subtitleOutput.cueHistory ?? []
         isSubtitleOutputRunning = media?.subtitleOutput.isRunning ?? false

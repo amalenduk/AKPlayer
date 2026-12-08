@@ -40,15 +40,15 @@ public protocol AKMediaMetadataProviderProtocol: AnyObject, Sendable {
 
     /// Manually updates / merges static metadata (e.g. from backend API or custom models).
     func updateStaticMetadata(_ metadata: AKMediaStaticMetadata)
+
+    /// Pushes timed metadata items into the provider stream.
+    func handleTimedMetadata(_ items: [AVMetadataItem])
 }
 
 // MARK: - Internal Lifecycle Protocol
 
 /// Internal lifecycle management contract for metadata extraction service.
 protocol AKMediaMetadataLifecycleManaging: AnyObject, Sendable {
-    /// Ingests dynamic timed metadata groups received from player item outputs.
-    func handleTimedMetadata(_ items: [AVMetadataItem])
-
     /// Asynchronously extracts common and format-specific metadata from the active asset.
     func loadMetadata() async
 

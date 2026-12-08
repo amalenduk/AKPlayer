@@ -125,4 +125,51 @@ struct AKMediaMetadataTests {
             }
         }
     }
+
+    @Test @MainActor func playerObservableReceivesTimedMetadataUpdates() async throws {
+        let player = AKPlayer()
+        let observable = AKPlayerObservable(player: player)
+        let url = try #require(URL(string: "https://example.com/video.mp4"))
+        let media = AKMedia(url: url, type: .clip)
+
+        let item = AVMutableMetadataItem()
+        item.identifier = .id3MetadataUserText
+        item.dataType = kCMMetadataBaseDataType_UTF8 as String
+        item.value = #"{"title":"Aarav Sharma","subtitle":"Lead Cast"}"# as NSString
+        item.extendedLanguageTag = "und"
+        let frozenItem = item.copy() as? AVMetadataItem ?? item
+
+        player.load(media: media, autoPlay: false)
+
+        for _ in 0 ..< 20 {
+            if observable.currentMedia != nil {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        #expect(observable.currentMedia != nil)
+
+        media.metadataProvider.handleTimedMetadata([frozenItem])
+
+        for _ in 0 ..< 40 {
+            if observable.timedMetadata?.count == 1 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        #expect(observable.timedMetadata?.count == 1)
+        let loadedString = try await observable.timedMetadata?.first?.load(.stringValue)
+        #expect(loadedString == #"{"title":"Aarav Sharma","subtitle":"Lead Cast"}"#)
+
+        media.metadataProvider.handleTimedMetadata([])
+        for _ in 0 ..< 40 {
+            if observable.timedMetadata?.isEmpty == true {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        #expect(observable.timedMetadata?.isEmpty == true)
+
+        player.stop()
+    }
 }
