@@ -122,7 +122,23 @@ public class AKPausedState: AKBaseState {
                 change(controller)
             }
         case .didPlayToEndTime:
-            playerItemDidPlayToEndTime = true
+            if let loop = playerController.loopRange {
+                let target = AKSeek(
+                    target: .time(loop.start),
+                    scope: loop.scope,
+                    toleranceBefore: .zero,
+                    toleranceAfter: .zero
+                )
+                let controller = AKBufferingState(
+                    playerController: playerController,
+                    autoPlay: true,
+                    targetSeek: target
+                )
+                change(controller)
+            } else if !playerItemDidPlayToEndTime {
+                playerItemDidPlayToEndTime = true
+                playerController.emit(.didReachEnd(at: playerController.currentTime))
+            }
         default:
             break
         }
@@ -156,12 +172,13 @@ public class AKPausedState: AKBaseState {
             return
         }
 
-        let initialSeek: AKSeek? = playerItemDidPlayToEndTime
-            ? AKSeek(
-                target: .time(.zero),
-                toleranceBefore: .zero,
-                toleranceAfter: .zero
-            ) : nil
+        let initialSeek: AKSeek? =
+            playerItemDidPlayToEndTime
+                ? AKSeek(
+                    target: .time(.zero),
+                    toleranceBefore: .zero,
+                    toleranceAfter: .zero
+                ) : nil
 
         let controller = AKBufferingState(
             playerController: playerController,
@@ -194,8 +211,9 @@ public class AKPausedState: AKBaseState {
                     return
                 }
 
-                let initialSeek: AKSeek? = playerItemDidPlayToEndTime
-                    ? AKSeek(target: .time(.zero)) : nil
+                let initialSeek: AKSeek? =
+                    playerItemDidPlayToEndTime
+                        ? AKSeek(target: .time(.zero)) : nil
 
                 let controller = AKBufferingState(
                     playerController: playerController,
