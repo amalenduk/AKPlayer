@@ -44,6 +44,12 @@ public protocol AKNowPlayingManagerProtocol: AnyObject, Sendable {
     /// Optional provider for queue metadata (such as AKQueuePlayer).
     var queueInfoProvider: (any AKNowPlayingQueueInfoProvider)? { get set }
 
+    /// Optional external artwork data provider (e.g. from `AKMediaMetadataCache`)
+    /// queried before `AKNowPlayingManager` fetches `.url` artwork itself.
+    var artworkDataProvider: (@Sendable (_ mediaURL: URL?, _ artworkURL: URL) async -> Data?)? {
+        get set
+    }
+
     /// Optional service identifier for now playing info
     /// (MPNowPlayingInfoPropertyServiceIdentifier).
     var serviceIdentifier: String? { get set }
@@ -137,6 +143,11 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
     private var inFlightArtworkKey: String?
     /// Last failed artwork key for the active item so failed lookups are not retried every tick.
     private var failedArtworkKey: String?
+
+    /// Optional external artwork data provider queried before `AKNowPlayingManager` fetches `.url`
+    /// artwork.
+    public var artworkDataProvider: (@Sendable (_ mediaURL: URL?, _ artworkURL: URL) async
+        -> Data?)?
 
     /// Shared URLSession tuned for artwork fetches.
     private static let artworkURLSession: URLSession = {
@@ -581,6 +592,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
 
         artworkFetchTask?.cancel()
         inFlightArtworkKey = key
+        let mediaURL = playerManager?.currentMedia?.url
+        let externalProvider = artworkDataProvider
 
         artworkFetchTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -590,7 +603,14 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
                 case let .data(data):
                     data
                 case let .url(url):
-                    await Self.fetchArtworkData(from: url)
+                    if let externalProvider,
+                       let provided = await externalProvider(mediaURL, url),
+                       !provided.isEmpty
+                    {
+                        provided
+                    } else {
+                        await Self.fetchArtworkData(from: url)
+                    }
                 case .image, .artwork:
                     nil
                 }
