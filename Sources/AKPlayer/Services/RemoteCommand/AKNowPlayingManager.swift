@@ -457,6 +457,9 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
                     cacheLanguageOptions(from: media)
                     updateNowPlayingInfo()
 
+                case .metadata(.nowPlayableStaticMetadataDidChange):
+                    updateNowPlayingInfo()
+
                 default:
                     break
                 }
@@ -499,7 +502,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
             guard let stream = media?.tracksService.events else { return }
             for await event in stream {
                 guard !Task.isCancelled, let self else { break }
-                if case .hasVideoTracksDidChange = event {
+                switch event {
+                case .tracksDidChange, .hasVideoTracksDidChange:
                     updateNowPlayingInfo()
                 }
             }

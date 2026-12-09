@@ -49,7 +49,7 @@ struct AKVideoQualityServiceTests {
 
         #expect(service.availablePreferences.isEmpty)
 
-        media.manager.createPlayerItemFromAsset()
+        media.createPlayerItemFromAsset()
 
         #expect(service.availablePreferences == [.automatic])
         #expect(service.availableOptions.isEmpty)

@@ -15,9 +15,8 @@ private nonisolated(unsafe) var managerKey: UInt8 = 0
 // MARK: - Manager & Observation Extensions
 
 extension AKPlayable {
-    /// The backing media manager instance associated with this playable item (internal to AKPlayer
-    /// SDK).
-    var manager: any AKMediaManagerProtocol {
+    /// The backing media manager instance associated with this playable item.
+    private var manager: any AKMediaManagerProtocol {
         objc_sync_enter(self)
         defer { objc_sync_exit(self) }
 
@@ -30,6 +29,19 @@ extension AKPlayable {
         let newManager = AKMediaManager(media: self)
         setRetainedAssociatedObject(self, &managerKey, newManager)
         return newManager
+    }
+
+    /// Returns the already-attached media manager if one exists, without lazily creating one.
+    private var existingManager: (any AKMediaManagerProtocol)? {
+        objc_sync_enter(self)
+        defer { objc_sync_exit(self) }
+        return getAssociatedObject(self, &managerKey)
+    }
+
+    func notifyStaticMetadataDidChange(
+        _ staticMetadata: (any AKNowPlayableStaticMetadataProtocol)?
+    ) {
+        existingManager?.emit(.metadata(.nowPlayableStaticMetadataDidChange(staticMetadata)))
     }
 
     /// Observes key-path updates on the underlying `AVPlayerItem` using native Foundation KVO.
@@ -138,6 +150,11 @@ public extension AKPlayable {
         manager.canSeek(to: target)
     }
 
+    /// Checks whether a specific playback capability is currently supported by this media item.
+    func isSupported(_ capability: AKMediaCapability) -> Bool {
+        manager.isSupported(capability)
+    }
+
     /// Evaluates whether seeking is generally supported for the active media item.
     var canSeek: Bool {
         seekingThroughMedia.canSeek
@@ -234,6 +251,19 @@ public extension AKPlayable {
             return true
         }
 
+        if staticMetadata?.mediaType == .video {
+            return false
+        }
+
+        if let hasVideoTracks = tracksService.hasVideoTracks {
+            if hasVideoTracks {
+                return false
+            }
+            if let hasAudioTracks = tracksService.hasAudioTracks {
+                return hasAudioTracks
+            }
+        }
+
         let ext = url.pathExtension.lowercased()
         let audioExtensions: Set = [
             "mp3", "m4a", "aac", "wav", "flac", "aiff", "alac", "caf", "ogg",
@@ -243,26 +273,19 @@ public extension AKPlayable {
             return true
         }
 
-        if let hasVideoTracks = tracksService.hasVideoTracks {
-            return !hasVideoTracks
-        }
-
-        if staticMetadata?.mediaType == .video {
-            return false
-        }
-
-        let urlString = url.absoluteString.lowercased()
+        let urlPath = (url.path.removingPercentEncoding ?? url.path).lowercased()
         let titleString = (metadataProvider.staticMetadata.title ?? staticMetadata?.title ?? "")
             .lowercased()
-        let subtitleString = (metadataProvider.staticMetadata.artist ?? staticMetadata?
+        let artistString = (metadataProvider.staticMetadata.artist ?? staticMetadata?
             .artist ?? "").lowercased()
 
         return titleString.contains("audiobook") ||
             titleString.contains("audio-only") ||
-            subtitleString.contains("audiobook") ||
-            subtitleString.contains("audio-only") ||
-            urlString.contains("audiobook") ||
-            urlString.contains("audio_only")
+            artistString.contains("audiobook") ||
+            artistString.contains("audio-only") ||
+            urlPath.contains("audiobook") ||
+            urlPath.contains("audio-only") ||
+            urlPath.contains("audio_only")
     }
 }
 

@@ -220,5 +220,6 @@ public class AKMedia: NSObject, AKPlayable, @unchecked Sendable {
     /// `AKNowPlayableStaticMetadataProtocol`.
     public func updateMetadata(_ staticMetadata: any AKNowPlayableStaticMetadataProtocol) {
         self.staticMetadata = staticMetadata
+        notifyStaticMetadataDidChange(staticMetadata)
     }
 }

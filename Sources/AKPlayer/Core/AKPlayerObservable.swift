@@ -84,6 +84,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// Static metadata describing the current media (e.g., title, artist, artwork).
     public private(set) var metadata: AKMediaStaticMetadata?
 
+    /// Static Now Playing metadata attached to the active media item (hydrated or caller-provided).
+    public private(set) var staticMetadata: (any AKNowPlayableStaticMetadataProtocol)?
+
     /// Dynamic timed metadata emitted at playback cue points.
     public private(set) var timedMetadata: [AVMetadataItem]?
 
@@ -422,6 +425,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         isAtLiveEdge = player.isAtLiveEdge
         liveDrift = player.currentMedia?.liveDrift ?? .zero
         metadata = player.currentMedia?.metadataProvider.staticMetadata
+        staticMetadata = player.currentMedia?.staticMetadata
         timedMetadata = player.currentMedia?.metadataProvider.timedMetadata
         loopRange = player.loopRange
         audioTimePitchAlgorithm = player.audioTimePitchAlgorithm
@@ -1115,6 +1119,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
             bufferedDurationSeconds = 0
             presentationSize = .zero
             metadata = nil
+            staticMetadata = nil
             timedMetadata = nil
             chapters = []
             currentChapter = nil
@@ -1179,6 +1184,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         videoQualityDiscoveryError = media?.videoQuality.discoveryError
         loopRange = player.loopRange
         metadata = media?.metadataProvider.staticMetadata
+        staticMetadata = media?.staticMetadata
         timedMetadata = media?.metadataProvider.timedMetadata
         currentSubtitleCue = media?.subtitleOutput.currentCue
         subtitleCueHistory = media?.subtitleOutput.cueHistory ?? []
@@ -1330,6 +1336,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         switch event {
         case let .staticMetadataDidChange(newMetadata):
             metadata = newMetadata
+        case let .nowPlayableStaticMetadataDidChange(newStaticMetadata):
+            staticMetadata = newStaticMetadata
         case let .timedMetadataDidChange(newMetadata):
             timedMetadata = newMetadata
         }
@@ -1461,7 +1469,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     private func refreshCapabilities(for media: any AKPlayable) {
         let newCapabilities = Dictionary(
             uniqueKeysWithValues: AKMediaCapability.allCases.map {
-                ($0, media.manager.isSupported($0))
+                ($0, media.isSupported($0))
             }
         )
         if newCapabilities != capabilities {
