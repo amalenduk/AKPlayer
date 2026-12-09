@@ -164,8 +164,10 @@ public final class AKPlayerItemNotificationsObserver: AKPlayerItemNotificationsO
                     ) {
                         guard !Task.isCancelled, let self, let playerItem else { break }
                         self.broadcaster
-                            .send(.recommendedTimeOffsetFromLiveDidChange(playerItem
-                                    .recommendedTimeOffsetFromLive))
+                            .send(.recommendedTimeOffsetFromLiveDidChange(
+                                playerItem
+                                    .recommendedTimeOffsetFromLive
+                            ))
                     }
                 }
             }

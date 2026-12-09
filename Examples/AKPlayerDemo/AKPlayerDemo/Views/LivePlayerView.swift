@@ -159,9 +159,11 @@ public struct LivePlayerView: View {
                     .adaptiveAutocapitalizationNever()
                     .autocorrectionDisabled()
                 Button("Load") {
-                    if let url = URL(string: customURLString
-                        .trimmingCharacters(in: .whitespacesAndNewlines)),
-                        !customURLString.isEmpty
+                    if let url = URL(
+                           string: customURLString
+                               .trimmingCharacters(in: .whitespacesAndNewlines)
+                       ),
+                       !customURLString.isEmpty
                     {
                         let customLive = TestMedia(
                             name: "Custom Live Stream",
@@ -447,10 +449,12 @@ public struct LivePlayerView: View {
             Button {
                 viewModel.togglePlayPause()
             } label: {
-                Image(systemName: viewModel
-                    .stateDescription == "Playing" ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 48))
-                    .foregroundColor(.accentColor)
+                Image(
+                    systemName: viewModel
+                        .stateDescription == "Playing" ? "pause.circle.fill" : "play.circle.fill"
+                )
+                .font(.system(size: 48))
+                .foregroundColor(.accentColor)
             }
             .buttonStyle(.plain)
 
@@ -504,8 +508,10 @@ public struct LivePlayerView: View {
                             .font(.caption.bold())
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
-                            .background(isSelected ? Color
-                                .accentColor : Color.gray.opacity(0.15))
+                            .background(
+                                isSelected ? Color
+                                    .accentColor : Color.gray.opacity(0.15)
+                            )
                             .foregroundColor(isSelected ? .white : .primary)
                             .cornerRadius(8)
                     }

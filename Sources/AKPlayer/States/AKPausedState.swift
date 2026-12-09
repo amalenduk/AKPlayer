@@ -67,8 +67,7 @@ public class AKPausedState: AKBaseState {
     /// Responds to changes in the underlying `AVPlayer.Status` to transition into failed state if
     /// needed.
     override public func handlePlayerStatusChange(_ status: AVPlayer.Status) {
-        guard isActiveState, let playerController else { return }
-        guard status == .failed else { return }
+        guard isActiveState, let playerController, status == .failed else { return }
         let controller = AKFailedState(
             playerController: playerController,
             error: .playerCanNoLongerPlay(
@@ -81,8 +80,8 @@ public class AKPausedState: AKBaseState {
     /// Responds to changes in `AVPlayer.TimeControlStatus` to resume playback or handle buffering
     /// requirements.
     override public func handleTimeControlStatusChange(_: AVPlayer.TimeControlStatus) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch playerController.player.timeControlStatus {
         case .playing:
             play()
@@ -104,8 +103,8 @@ public class AKPausedState: AKBaseState {
 
     /// Handles media player item notification events such as playback failures.
     override public func handle(_ event: AKPlayerItemNotificationEvent) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch event {
         case let .failedToPlayToEndTime(error):
             if error.underlyingError is URLError {

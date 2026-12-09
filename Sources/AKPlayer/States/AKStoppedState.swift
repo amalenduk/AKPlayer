@@ -50,8 +50,7 @@ public class AKStoppedState: AKBaseState {
     /// Responds to changes in the underlying `AVPlayer.Status` to transition into failed state if
     /// needed.
     override public func handlePlayerStatusChange(_ status: AVPlayer.Status) {
-        guard isActiveState, let playerController else { return }
-        guard status == .failed else { return }
+        guard isActiveState, let playerController, status == .failed else { return }
         let controller = AKFailedState(
             playerController: playerController,
             error: .playerCanNoLongerPlay(

@@ -184,28 +184,26 @@ public final class AKChapterService: AKChapterServiceProtocol, AKChapterLifecycl
     /// Asynchronously loads timed metadata groups from an `AVAsset` and builds `AKChapter` models.
     /// - Parameter asset: The `AVAsset` containing timed metadata tracks.
     private func extractChapters(from asset: AVAsset) async {
-        guard let languages = try? await asset.load(.availableChapterLocales) else { return }
-        guard !Task.isCancelled else { return }
+        guard let languages = try? await asset.load(.availableChapterLocales),
+              !Task.isCancelled else { return }
 
         var rawGroups: [AVTimedMetadataGroup] = []
 
-        if let preferred = languages.first {
-            if let groups = try? await asset.loadChapterMetadataGroups(
-                withTitleLocale: preferred,
-                containingItemsWithCommonKeys: [.commonKeyTitle, .commonKeyArtwork]
-            ) {
-                rawGroups = groups
-            }
+        if let preferred = languages.first, let groups = try? await asset.loadChapterMetadataGroups(
+            withTitleLocale: preferred,
+            containingItemsWithCommonKeys: [.commonKeyTitle, .commonKeyArtwork]
+        ) {
+            rawGroups = groups
         }
 
-        if rawGroups.isEmpty, languages.isEmpty {
-            // Fallback for assets with default locale
-            if let groups = try? await asset.loadChapterMetadataGroups(
-                withTitleLocale: Locale.current,
-                containingItemsWithCommonKeys: [.commonKeyTitle, .commonKeyArtwork]
-            ) {
-                rawGroups = groups
-            }
+        if rawGroups.isEmpty, languages.isEmpty,
+           // Fallback for assets with default locale
+           let groups = try? await asset.loadChapterMetadataGroups(
+               withTitleLocale: Locale.current,
+               containingItemsWithCommonKeys: [.commonKeyTitle, .commonKeyArtwork]
+           )
+        {
+            rawGroups = groups
         }
 
         guard !rawGroups.isEmpty, !Task.isCancelled else { return }
@@ -224,11 +222,10 @@ public final class AKChapterService: AKChapterServiceProtocol, AKChapterLifecycl
                         {
                             chapterTitle = try? await item.load(.stringValue)
                         } else if item.commonKey == .commonKeyArtwork || item
-                            .identifier == .commonIdentifierArtwork
+                            .identifier == .commonIdentifierArtwork,
+                            let data = try? await item.load(.dataValue), !data.isEmpty
                         {
-                            if let data = try? await item.load(.dataValue), !data.isEmpty {
-                                artwork = .data(data)
-                            }
+                            artwork = .data(data)
                         }
                     }
 

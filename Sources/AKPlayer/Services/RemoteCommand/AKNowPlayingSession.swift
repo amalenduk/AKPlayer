@@ -93,27 +93,27 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     /// The remote command center associated with this session.
     public var remoteCommandCenter: MPRemoteCommandCenter {
         #if os(iOS) || targetEnvironment(macCatalyst)
-            return nowPlayingSession?.remoteCommandCenter ?? fallbackRemoteCommandCenter
+            nowPlayingSession?.remoteCommandCenter ?? fallbackRemoteCommandCenter
         #else
-            return fallbackRemoteCommandCenter
+            fallbackRemoteCommandCenter
         #endif
     }
 
     /// The now playing info center associated with this session.
     public var nowPlayingInfoCenter: MPNowPlayingInfoCenter {
         #if os(iOS) || targetEnvironment(macCatalyst)
-            return nowPlayingSession?.nowPlayingInfoCenter ?? fallbackNowPlayingInfoCenter
+            nowPlayingSession?.nowPlayingInfoCenter ?? fallbackNowPlayingInfoCenter
         #else
-            return fallbackNowPlayingInfoCenter
+            fallbackNowPlayingInfoCenter
         #endif
     }
 
     /// Indicates whether the Now Playing session is currently active.
     public var isActive: Bool {
         #if os(iOS) || targetEnvironment(macCatalyst)
-            return nowPlayingSession?.isActive ?? false
+            nowPlayingSession?.isActive ?? false
         #else
-            return true
+            true
         #endif
     }
 
@@ -261,9 +261,9 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
     /// Returns whether the system session can currently become active.
     public func canBecomeActive() -> Bool {
         #if os(iOS) || targetEnvironment(macCatalyst)
-            return nowPlayingSession?.canBecomeActive ?? true
+            nowPlayingSession?.canBecomeActive ?? true
         #else
-            return true
+            true
         #endif
     }
 

@@ -606,10 +606,12 @@ public struct CustomAdsManagerView: View {
         } header: {
             Text("Scheduled Presentation Time")
         } footer: {
-            Text(viewModel.currentTime <= 0.5
-                ? "Playback not started. You can schedule at 00:00 (Pre-roll) or any time."
-                :
-                "Playback underway. Ads must be scheduled at least 30s ahead of current time (\(viewModel.formatSeconds(viewModel.currentTime))).")
+            Text(
+                viewModel.currentTime <= 0.5
+                    ? "Playback not started. You can schedule at 00:00 (Pre-roll) or any time."
+                    :
+                    "Playback underway. Ads must be scheduled at least 30s ahead of current time (\(viewModel.formatSeconds(viewModel.currentTime)))."
+            )
         }
     }
 

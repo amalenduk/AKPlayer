@@ -816,14 +816,12 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
                     pause()
                 }
                 execute { try self.setAudioSession(false) }
-            } else {
-                if !autoPlay, !state.isPlaying {
-                    savePlayerStateSnapshot(
-                        playbackInterruptionReason: .applicationResignActive,
-                        shouldResume: false
-                    )
-                    execute { try self.setAudioSession(false) }
-                }
+            } else if !autoPlay, !state.isPlaying {
+                savePlayerStateSnapshot(
+                    playbackInterruptionReason: .applicationResignActive,
+                    shouldResume: false
+                )
+                execute { try self.setAudioSession(false) }
             }
         case .didBecomeActive:
             guard configuration.playbackResumesWhenBecameActive,
@@ -843,14 +841,12 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
                     pause()
                 }
                 execute { try self.setAudioSession(false) }
-            } else {
-                if !autoPlay, !state.isPlaying {
-                    savePlayerStateSnapshot(
-                        playbackInterruptionReason: .applicationEnteredBackground,
-                        shouldResume: false
-                    )
-                    execute { try self.setAudioSession(false) }
-                }
+            } else if !autoPlay, !state.isPlaying {
+                savePlayerStateSnapshot(
+                    playbackInterruptionReason: .applicationEnteredBackground,
+                    shouldResume: false
+                )
+                execute { try self.setAudioSession(false) }
             }
         case .willEnterForeground:
             guard configuration.playbackResumesWhenEnteringForeground,

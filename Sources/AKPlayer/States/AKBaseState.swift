@@ -491,10 +491,7 @@ public class AKBaseState: AKPlayerStateControllerProtocol {
                         duration: durCM,
                         preferredTimescale: timescale,
                         clampToDuration: false
-                    ) else {
-                        return (false, .seekPositionNotAvailable)
-                    }
-                    guard targetCM.isValid, targetCM.isNumeric, targetCM >= .zero else {
+                    ), targetCM.isValid, targetCM.isNumeric, targetCM >= .zero else {
                         return (false, .seekPositionNotAvailable)
                     }
                     guard targetCM <= durCM else {

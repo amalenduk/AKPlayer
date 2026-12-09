@@ -1159,17 +1159,15 @@ extension AKPlayerController {
                 let targetRate = current * smartSpeedRate
                 player.rate = targetRate
             }
-        } else {
-            if let base = basePlaybackRateBeforeSilence {
-                if let start = silenceStartTime {
-                    let elapsed = Date().timeIntervalSince(start)
-                    let timeSaved = elapsed * Double(max(0, smartSpeedRate - 1.0) / smartSpeedRate)
-                    smartSpeedSavedTime += timeSaved
-                }
-                silenceStartTime = nil
-                basePlaybackRateBeforeSilence = nil
-                player.rate = base
+        } else if let base = basePlaybackRateBeforeSilence {
+            if let start = silenceStartTime {
+                let elapsed = Date().timeIntervalSince(start)
+                let timeSaved = elapsed * Double(max(0, smartSpeedRate - 1.0) / smartSpeedRate)
+                smartSpeedSavedTime += timeSaved
             }
+            silenceStartTime = nil
+            basePlaybackRateBeforeSilence = nil
+            player.rate = base
         }
     }
 }

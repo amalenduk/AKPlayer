@@ -219,8 +219,7 @@ public extension AKPlayable {
     /// <= threshold).
     var isAtLiveEdge: Bool {
         guard isLive() else { return false }
-        guard let liveDrift else { return true }
-        guard let threshold = liveEdgeThreshold else { return true }
+        guard let liveDrift, let threshold = liveEdgeThreshold else { return true }
         return liveDrift <= threshold
     }
 }

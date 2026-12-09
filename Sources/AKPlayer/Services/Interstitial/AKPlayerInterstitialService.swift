@@ -254,8 +254,8 @@ public final class AKPlayerInterstitialService: NSObject, AKPlayerInterstitialSe
 
     /// Schedules multiple interstitial events from configuration objects.
     public func schedule(_ configs: [AKInterstitialScheduleConfig], replaceExisting: Bool = false) {
-        guard let primaryItem = primaryPlayer?.currentItem, let controller else { return }
-        guard !configs.isEmpty else { return }
+        guard let primaryItem = primaryPlayer?.currentItem, let controller,
+              !configs.isEmpty else { return }
 
         let newEvents = configs.map { config -> AVPlayerInterstitialEvent in
             let event = AVPlayerInterstitialEvent(
@@ -585,20 +585,18 @@ public final class AKPlayerInterstitialService: NSObject, AKPlayerInterstitialSe
                 refreshMarkers()
                 emit(.didStart(newEvent))
             }
-        } else {
-            if let finishedEvent = lastStartedEvent {
-                playedEventIDs.insert(finishedEvent.identifier)
-                if finishedEvent.willPlayOnce {
-                    customEvents.removeAll { $0.identifier == finishedEvent.identifier }
-                    controller?.events = customEvents
-                }
-                lastStartedEvent = nil
-                setPlaybackState(.finished)
-                stopObservingInterstitialPlaybackState()
-                removeProgressObserver()
-                refreshMarkers()
-                emit(.didFinish(finishedEvent, reason: .completed))
+        } else if let finishedEvent = lastStartedEvent {
+            playedEventIDs.insert(finishedEvent.identifier)
+            if finishedEvent.willPlayOnce {
+                customEvents.removeAll { $0.identifier == finishedEvent.identifier }
+                controller?.events = customEvents
             }
+            lastStartedEvent = nil
+            setPlaybackState(.finished)
+            stopObservingInterstitialPlaybackState()
+            removeProgressObserver()
+            refreshMarkers()
+            emit(.didFinish(finishedEvent, reason: .completed))
         }
     }
 
@@ -770,7 +768,7 @@ public final class AKPlayerInterstitialService: NSObject, AKPlayerInterstitialSe
             let segment = segmentsByEventID[id]
             if segment == nil,
                !event.time.isValid || CMTimeGetSeconds(event.time)
-               .isNaN || CMTimeGetSeconds(event.time) < 0
+                   .isNaN || CMTimeGetSeconds(event.time) < 0
             {
                 continue
             }

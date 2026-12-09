@@ -36,9 +36,9 @@ public class AKPictureInPictureController: NSObject {
     public var canStartAutomatically: Bool {
         get {
             #if os(iOS)
-                return pipController?.canStartPictureInPictureAutomaticallyFromInline ?? false
+                pipController?.canStartPictureInPictureAutomaticallyFromInline ?? false
             #else
-                return false
+                false
             #endif
         }
         set {

@@ -30,7 +30,7 @@ struct AKVideoQualityServiceTests {
         #expect(item.preferredMaximumResolution == .zero)
     }
 
-    @Test @MainActor func nonHLSMediaOnlyOffersAutomaticQuality() async throws {
+    @Test @MainActor func nonHLSMediaOnlyOffersAutomaticQuality() async {
         let url = URL(fileURLWithPath: "/tmp/akplayer-quality-movie.mp4")
         let item = AVPlayerItem(asset: AVURLAsset(url: url))
         let media = AKMedia(playerItem: item)

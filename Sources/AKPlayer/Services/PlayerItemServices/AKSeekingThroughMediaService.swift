@@ -257,7 +257,7 @@ public final class AKSeekingThroughMediaService: AKSeekingThroughMediaServicePro
         let currentTime = playerItem.currentTime()
         let elapsedFromStart = CMTimeSubtract(currentTime, seekableRange.start)
 
-        guard elapsedFromStart.isValid && elapsedFromStart.isNumeric else {
+        guard elapsedFromStart.isValid, elapsedFromStart.isNumeric else {
             return (false, .seekPositionNotAvailable)
         }
 

@@ -439,15 +439,20 @@ public struct SimpleVideoPlayerView: View {
             viewModel.toggleVideoGravity()
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: viewModel
-                    .videoGravity == .resizeAspect ? "aspectratio" :
-                    (viewModel
-                        .videoGravity == .resizeAspectFill ? "arrow.up.left.and.arrow.down.right" :
-                        "arrow.left.and.right"))
-                Text(viewModel
-                    .videoGravity == .resizeAspect ? "Fit" :
-                    (viewModel.videoGravity == .resizeAspectFill ? "Fill" : "Stretch"))
-                    .font(.caption2)
+                Image(
+                    systemName: viewModel
+                        .videoGravity == .resizeAspect ? "aspectratio" :
+                        (viewModel
+                            .videoGravity == .resizeAspectFill ?
+                            "arrow.up.left.and.arrow.down.right" :
+                            "arrow.left.and.right")
+                )
+                Text(
+                    viewModel
+                        .videoGravity == .resizeAspect ? "Fit" :
+                        (viewModel.videoGravity == .resizeAspectFill ? "Fill" : "Stretch")
+                )
+                .font(.caption2)
             }
         }
         .buttonStyle(.bordered)
@@ -458,11 +463,15 @@ public struct SimpleVideoPlayerView: View {
             viewModel.toggleQuickSubtitles()
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: viewModel
-                    .isSubtitleEnabled ? "captions.bubble.fill" : "captions.bubble")
-                Text(viewModel
-                    .isSubtitleEnabled ? (viewModel.activeSubtitleLanguage ?? "CC") : "CC")
-                    .font(.caption2)
+                Image(
+                    systemName: viewModel
+                        .isSubtitleEnabled ? "captions.bubble.fill" : "captions.bubble"
+                )
+                Text(
+                    viewModel
+                        .isSubtitleEnabled ? (viewModel.activeSubtitleLanguage ?? "CC") : "CC"
+                )
+                .font(.caption2)
             }
             .foregroundColor(viewModel.isSubtitleEnabled ? .yellow : .primary)
         }
@@ -560,8 +569,10 @@ public struct SimpleVideoPlayerView: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "book.pages")
-                Text(viewModel.chapters
-                    .isEmpty ? "Chapters" : "Chapters (\(viewModel.chapters.count))")
+                Text(
+                    viewModel.chapters
+                        .isEmpty ? "Chapters" : "Chapters (\(viewModel.chapters.count))"
+                )
             }
         }
         .buttonStyle(.bordered)
@@ -740,8 +751,10 @@ extension SimpleVideoPlayerView {
             #if os(iOS) || os(tvOS) || os(visionOS)
             .listStyle(.insetGrouped)
             #endif
-            .navigationTitle(viewModel.chapters
-                .isEmpty ? "Chapters" : "Chapters (\(viewModel.chapters.count))")
+            .navigationTitle(
+                viewModel.chapters
+                    .isEmpty ? "Chapters" : "Chapters (\(viewModel.chapters.count))"
+            )
             .adaptiveInlineNavigationBarTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -768,8 +781,10 @@ extension SimpleVideoPlayerView {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(isCurrent ? Color.accentColor.opacity(0.15) : Color.gray
-                            .opacity(0.15))
+                        .fill(
+                            isCurrent ? Color.accentColor.opacity(0.15) : Color.gray
+                                .opacity(0.15)
+                        )
                         .frame(width: 40, height: 40)
 
                     Text("\(chapter.id)")

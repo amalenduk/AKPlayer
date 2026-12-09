@@ -80,7 +80,7 @@ public extension CMTime {
     /// string (e.g., "3 minutes 45 seconds").
     /// - Returns: A descriptive time representation.
     func verboseStringValue() -> String {
-        guard isValid && isNumeric else {
+        guard isValid, isNumeric else {
             return ""
         }
 

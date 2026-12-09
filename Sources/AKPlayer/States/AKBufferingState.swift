@@ -135,8 +135,7 @@ public class AKBufferingState: AKBaseState {
     /// Responds to changes in the underlying `AVPlayer.Status` to transition into failed state if
     /// needed.
     override public func handlePlayerStatusChange(_ status: AVPlayer.Status) {
-        guard isActiveState, let playerController else { return }
-        guard status == .failed else { return }
+        guard isActiveState, let playerController, status == .failed else { return }
         let controller = AKFailedState(
             playerController: playerController,
             error: .playerCanNoLongerPlay(
@@ -148,8 +147,8 @@ public class AKBufferingState: AKBaseState {
 
     /// Responds to changes in `AVPlayer.TimeControlStatus` while waiting to play.
     override public func handleTimeControlStatusChange(_ status: AVPlayer.TimeControlStatus) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch status {
         case .waitingToPlayAtSpecifiedRate:
             guard let reasonForWaitingToPlay = playerController.player.reasonForWaitingToPlay
@@ -168,8 +167,8 @@ public class AKBufferingState: AKBaseState {
     /// Handles media player item notification events such as network errors and playback failures
     /// during buffering.
     override public func handle(_ event: AKPlayerItemNotificationEvent) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch event {
         case let .failedToPlayToEndTime(error):
             if error.underlyingError is URLError {
@@ -389,8 +388,7 @@ public class AKBufferingState: AKBaseState {
     /// Evaluates whether buffer readiness conditions are met to transition into playing or previous
     /// state.
     private func evaluateBufferingReadiness() {
-        guard isActiveState else { return }
-        guard canPlay() else { return }
+        guard isActiveState, canPlay() else { return }
         _autoPlay ? startPlayingIfPossible() : changeToPreviousState()
     }
 
@@ -403,8 +401,8 @@ public class AKBufferingState: AKBaseState {
     /// Transitions back to the designated state prior to buffering if autoplay
     /// is not requested.
     private func changeToPreviousState() {
-        guard isActiveState, let playerController else { return }
-        guard activePlayerItem != nil,
+        guard isActiveState, let playerController,
+              activePlayerItem != nil,
               !playerController.isSeeking,
               canPlay()
         else { return }

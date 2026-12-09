@@ -258,8 +258,7 @@ public final class AKMediaMetadataProvider: AKMediaMetadataProviderProtocol,
     // MARK: - Private Loading
 
     private func loadCommonMetadata(from asset: AVAsset) async {
-        guard let items = try? await asset.load(.commonMetadata) else { return }
-        guard !Task.isCancelled else { return }
+        guard let items = try? await asset.load(.commonMetadata), !Task.isCancelled else { return }
 
         var meta = AKMediaStaticMetadata()
         for item in items {
@@ -303,8 +302,7 @@ public final class AKMediaMetadataProvider: AKMediaMetadataProviderProtocol,
     }
 
     private func loadFormatSpecificMetadata(from asset: AVAsset) async {
-        guard let items = try? await asset.load(.metadata) else { return }
-        guard !Task.isCancelled else { return }
+        guard let items = try? await asset.load(.metadata), !Task.isCancelled else { return }
 
         var meta = AKMediaStaticMetadata()
 

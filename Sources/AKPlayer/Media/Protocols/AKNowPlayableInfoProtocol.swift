@@ -48,7 +48,7 @@ public extension AKNowPlayableInfoProtocol {
 // MARK: - Artwork Payload
 
 /// Represents the image data payload associated with a media item or chapter.
-public enum Artwork: Equatable, Hashable, Sendable {
+public enum Artwork: Equatable, Hashable, Sendable, Codable {
     /// Raw binary image data.
     case data(Data)
 }

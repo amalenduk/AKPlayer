@@ -16,7 +16,7 @@ struct AKFairPlayTests {
     @Test func fairPlayConfigurationInitialization() throws {
         let certURL = try #require(URL(string: "https://fps.example.com/certificate.der"))
         let licenseURL = try #require(URL(string: "https://fps.example.com/license"))
-        let dummyCertData = "DUMMY_CERT_DATA".data(using: .utf8)!
+        let dummyCertData = try #require("DUMMY_CERT_DATA".data(using: .utf8))
 
         let config = AKFairPlayConfiguration(
             certificateURL: certURL,
@@ -41,7 +41,7 @@ struct AKFairPlayTests {
 
     #if !targetEnvironment(simulator)
         @Test func fairPlayHandlerAttachment() async throws {
-            let dummyCertData = "MOCK_CERT_BYTES".data(using: .utf8)!
+            let dummyCertData = try #require("MOCK_CERT_BYTES".data(using: .utf8))
             let licenseURL = try #require(URL(string: "https://fps.example.com/license"))
 
             let config = AKFairPlayConfiguration(
@@ -72,8 +72,8 @@ struct AKFairPlayTests {
         }
 
         @Test func fairPlayCustomClosuresExecution() async throws {
-            let dummyCertData = "FETCHED_CERT".data(using: .utf8)!
-            let dummyCKCData = "MOCK_CKC_LICENSE".data(using: .utf8)!
+            let dummyCertData = try #require("FETCHED_CERT".data(using: .utf8))
+            let dummyCKCData = try #require("MOCK_CKC_LICENSE".data(using: .utf8))
 
             final class TestBox: @unchecked Sendable {
                 var certFetchCalled = false
@@ -145,7 +145,7 @@ struct AKFairPlayTests {
 
     #if !targetEnvironment(simulator)
         @Test func fairPlayMediaIntegration() async throws {
-            let certData = "APP_CERT_DATA".data(using: .utf8)!
+            let certData = try #require("APP_CERT_DATA".data(using: .utf8))
             let licenseURL = try #require(URL(string: "https://fps.example.com/license"))
             let mediaURL =
                 try #require(URL(string: "https://fps.example.com/protected/master.m3u8"))

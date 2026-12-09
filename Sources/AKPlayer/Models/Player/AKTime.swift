@@ -66,7 +66,7 @@ public struct AKTime: Equatable, Comparable, CustomStringConvertible, Sendable {
     /// Formatted time string in `mm:ss` or `h:mm:ss` format (e.g., "03:45" or "1:15:30").
     public var stringValue: String {
         guard let value,
-              value.isValid && value.isNumeric
+              value.isValid, value.isNumeric
         else { return "--:--" }
         let rawSeconds = value.seconds
         let totalSeconds = Int(abs(rawSeconds))
@@ -93,7 +93,7 @@ public struct AKTime: Equatable, Comparable, CustomStringConvertible, Sendable {
     /// Formatted time string including milliseconds in `mm:ss.SSS` or `h:mm:ss.SSS` format.
     /// - Returns: The formatted sub-second string.
     public func subSecondStringValue() -> String {
-        guard let value, value.isValid && value.isNumeric else {
+        guard let value, value.isValid, value.isNumeric else {
             return "--:--.---"
         }
 
@@ -135,7 +135,7 @@ public struct AKTime: Equatable, Comparable, CustomStringConvertible, Sendable {
     /// seconds remaining").
     /// - Returns: The localized verbose time string.
     public func verboseStringValue() -> String {
-        guard let value, value.isValid && value.isNumeric else {
+        guard let value, value.isValid, value.isNumeric else {
             return ""
         }
 

@@ -148,8 +148,8 @@ public class AKWaitingForNetworkState: AKBaseState {
     /// Handles changes to the player's time control status while waiting for network.
     /// - Parameter status: The updated time control status.
     override public func handleTimeControlStatusChange(_ status: AVPlayer.TimeControlStatus) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch status {
         case .playing:
             play()
@@ -175,8 +175,8 @@ public class AKWaitingForNetworkState: AKBaseState {
     /// time.
     /// - Parameter event: The player item notification event.
     override public func handle(_ event: AKPlayerItemNotificationEvent) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch event {
         case let .failedToPlayToEndTime(error):
             if !(error.underlyingError is URLError) {

@@ -407,9 +407,10 @@ public struct MainTabView: View {
     // MARK: - Toolbar Helpers
 
     @ToolbarContentBuilder
-    private func playerTabToolbar(target: CustomURLPlaygroundView
-        .PlayerTarget) -> some ToolbarContent
-    {
+    private func playerTabToolbar(
+        target: CustomURLPlaygroundView
+            .PlayerTarget
+    ) -> some ToolbarContent {
         #if os(iOS) || os(tvOS) || os(visionOS)
             ToolbarItem(placement: .topBarLeading) {
                 Button {

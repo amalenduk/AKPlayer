@@ -72,22 +72,16 @@ enum AKProgressiveMP4SubtitleExtractor {
 
         do {
             guard let located = try await locateAndFetchMoov(
-                url: assetURL,
-                httpHeaders: httpHeaders,
-                urlSession: urlSession
-            ), !Task.isCancelled else {
-                return []
-            }
-
-            guard let moov = parseMoov(data: located.moovData) else {
-                return []
-            }
-
-            guard let track = selectSubtitleTrack(
-                from: moov.tracks,
-                preferredTrackID: preferredTrackID,
-                preferredLanguage: preferredLanguage
-            ) else {
+                      url: assetURL,
+                      httpHeaders: httpHeaders,
+                      urlSession: urlSession
+                  ), !Task.isCancelled, let moov = parseMoov(data: located.moovData),
+                  let track = selectSubtitleTrack(
+                      from: moov.tracks,
+                      preferredTrackID: preferredTrackID,
+                      preferredLanguage: preferredLanguage
+                  )
+            else {
                 return []
             }
 
@@ -175,10 +169,8 @@ enum AKProgressiveMP4SubtitleExtractor {
                 var nextFileOffset = fileOffset
 
                 while localOffset + 8 <= probeData.count {
-                    guard let header = readTopLevelBoxHeader(in: probeData, at: localOffset) else {
-                        return nil
-                    }
-                    guard header.boxSize > 0 else { return nil }
+                    guard let header = readTopLevelBoxHeader(in: probeData, at: localOffset),
+                          header.boxSize > 0 else { return nil }
 
                     if header.type == "moov" {
                         guard header.boxSize <= UInt64(maxMoovBytes) else { return nil }
@@ -311,10 +303,11 @@ enum AKProgressiveMP4SubtitleExtractor {
 
             if child.type == "mvhd" {
                 movieTimescale = parseMVHDTimescale(in: data, range: child.payloadRange) ?? 1000
-            } else if child.type == "trak" {
-                if let track = parseTrak(in: data, range: child.payloadRange) {
-                    tracks.append(track)
-                }
+            } else if child.type == "trak", let track = parseTrak(
+                in: data,
+                range: child.payloadRange
+            ) {
+                tracks.append(track)
             }
 
             cursor = child.boxEnd
@@ -1010,10 +1003,10 @@ enum AKProgressiveMP4SubtitleExtractor {
                 guard localEnd <= buffer.count else { continue }
                 let slice = buffer.subdata(in: localStart ..< localEnd)
                 if let text = AKSubtitleSampleDecoder.decode(
-                    payload: slice,
-                    subtypeString: subtype
-                ),
-                    !text.isEmpty
+                       payload: slice,
+                       subtypeString: subtype
+                   ),
+                   !text.isEmpty
                 {
                     cues.append(
                         AKSubtitleCue(

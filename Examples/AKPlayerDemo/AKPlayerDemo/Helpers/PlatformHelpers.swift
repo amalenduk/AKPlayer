@@ -10,7 +10,6 @@ import AKPlayer
 import SwiftUI
 
 public extension View {
-    @ViewBuilder
     func adaptiveInlineNavigationBarTitle() -> some View {
         #if os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
             self.navigationBarTitleDisplayMode(.inline)
@@ -19,7 +18,6 @@ public extension View {
         #endif
     }
 
-    @ViewBuilder
     func adaptiveLargeNavigationBarTitle() -> some View {
         #if os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
             self.navigationBarTitleDisplayMode(.large)
@@ -28,7 +26,6 @@ public extension View {
         #endif
     }
 
-    @ViewBuilder
     func adaptiveFullScreenCover<Item: Identifiable>(
         item: Binding<Item?>,
         onDismiss: (() -> Void)? = nil,
@@ -44,7 +41,6 @@ public extension View {
         #endif
     }
 
-    @ViewBuilder
     func adaptiveFullScreenCover(
         isPresented: Binding<Bool>,
         onDismiss: (() -> Void)? = nil,
@@ -60,7 +56,6 @@ public extension View {
         #endif
     }
 
-    @ViewBuilder
     func adaptiveAutocapitalizationNever() -> some View {
         #if os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
             self.textInputAutocapitalization(.never)

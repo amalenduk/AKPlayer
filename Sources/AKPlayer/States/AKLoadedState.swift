@@ -103,8 +103,7 @@ public class AKLoadedState: AKBaseState {
 
     /// Responds to changes in the underlying `AVPlayer.Status`.
     override public func handlePlayerStatusChange(_ status: AVPlayer.Status) {
-        guard isActiveState, let playerController else { return }
-        guard status == .failed else { return }
+        guard isActiveState, let playerController, status == .failed else { return }
         let controller = AKFailedState(
             playerController: playerController,
             error: .playerCanNoLongerPlay(
@@ -116,8 +115,8 @@ public class AKLoadedState: AKBaseState {
 
     /// Responds to changes in the underlying `AVPlayer.TimeControlStatus`.
     override public func handleTimeControlStatusChange(_ status: AVPlayer.TimeControlStatus) {
-        guard isActiveState, let playerController else { return }
-        guard !playerController.interstitialService.isPlayingInterstitial else { return }
+        guard isActiveState, let playerController,
+              !playerController.interstitialService.isPlayingInterstitial else { return }
         switch status {
         case .playing:
             play()

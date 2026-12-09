@@ -591,10 +591,8 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
         from asset: AVAsset,
         descriptor: AKHLSSubtitleExtractor.SelectedTrackDescriptor?
     ) async -> [AKSubtitleCue] {
-        guard let track = await selectMatchingAssetTrack(in: asset, descriptor: descriptor) else {
-            return []
-        }
-        guard let reader = try? AVAssetReader(asset: asset) else { return [] }
+        guard let track = await selectMatchingAssetTrack(in: asset, descriptor: descriptor),
+              let reader = try? AVAssetReader(asset: asset) else { return [] }
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { return [] }
@@ -664,7 +662,7 @@ public final class AKSubtitleOutputService: NSObject, AKSubtitleOutputServicePro
                     score += 100
                 } else if let targetPrimary,
                           Locale(identifier: normalized).language.languageCode?.identifier
-                          .lowercased() == targetPrimary
+                              .lowercased() == targetPrimary
                 {
                     score += 60
                 }

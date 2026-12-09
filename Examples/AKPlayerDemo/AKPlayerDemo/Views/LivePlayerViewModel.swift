@@ -269,8 +269,8 @@ public class LivePlayerViewModel: NSObject, ObservableObject {
     // MARK: - Picture in Picture
 
     public func setupPip(with playerLayer: AVPlayerLayer) {
-        guard pipController == nil else { return }
-        guard let controller = AKPictureInPictureController(playerLayer: playerLayer)
+        guard pipController == nil,
+              let controller = AKPictureInPictureController(playerLayer: playerLayer)
         else { return }
         controller.delegate = self
         controller.canStartAutomatically = true

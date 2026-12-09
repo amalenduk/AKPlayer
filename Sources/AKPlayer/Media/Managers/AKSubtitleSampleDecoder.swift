@@ -96,8 +96,10 @@ enum AKSubtitleSampleDecoder {
         allowPlainTextFallback: Bool
     ) -> String? {
         if rawData.count >= 2 {
-            let textLength = Int(UInt16(rawData[rawData.startIndex]) << 8
-                | UInt16(rawData[rawData.startIndex + 1]))
+            let textLength = Int(
+                UInt16(rawData[rawData.startIndex]) << 8
+                    | UInt16(rawData[rawData.startIndex + 1])
+            )
             if textLength == 0, !allowPlainTextFallback {
                 // Explicit tx3g/text clear sample (2-byte length == 0)
                 return nil
@@ -187,12 +189,11 @@ enum AKSubtitleSampleDecoder {
             guard let header = readBoxHeader(in: data, at: cursor, limit: range.upperBound) else {
                 break
             }
-            if header.type == "vttc" || header.type == "vttx" {
-                if let cueText = extractPAYL(in: data, range: header.payloadRange),
-                   !cueText.isEmpty
-                {
-                    texts.append(cueText)
-                }
+            if header.type == "vttc" || header.type == "vttx",
+               let cueText = extractPAYL(in: data, range: header.payloadRange),
+               !cueText.isEmpty
+            {
+                texts.append(cueText)
             }
             cursor = header.boxEnd
         }
@@ -230,8 +231,8 @@ enum AKSubtitleSampleDecoder {
     }
 
     static func readBoxHeader(in data: Data, at offset: Int, limit: Int) -> BoxHeader? {
-        guard offset >= 0, offset + 8 <= limit, limit <= data.endIndex else { return nil }
-        guard let size32 = readUInt32(in: data, at: offset),
+        guard offset >= 0, offset + 8 <= limit, limit <= data.endIndex,
+              let size32 = readUInt32(in: data, at: offset),
               let typeData = Optional(data.subdata(in: (offset + 4) ..< (offset + 8))),
               let type = String(data: typeData, encoding: .isoLatin1)
         else {
@@ -241,10 +242,8 @@ enum AKSubtitleSampleDecoder {
         let boxSize: UInt64
         let headerLength: Int
         if size32 == 1 {
-            guard offset + 16 <= limit, let size64 = readUInt64(in: data, at: offset + 8) else {
-                return nil
-            }
-            guard size64 >= 16 else { return nil }
+            guard offset + 16 <= limit, let size64 = readUInt64(in: data, at: offset + 8),
+                  size64 >= 16 else { return nil }
             boxSize = size64
             headerLength = 16
         } else if size32 == 0 {

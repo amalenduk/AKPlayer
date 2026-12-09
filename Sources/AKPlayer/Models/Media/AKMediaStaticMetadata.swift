@@ -19,7 +19,7 @@ import MediaPlayer
 
 /// A model representing static container metadata extracted directly from media asset tags (ID3,
 /// QuickTime, iTunes, CommonMetadata).
-public struct AKMediaStaticMetadata: Sendable {
+public struct AKMediaStaticMetadata: Sendable, Codable {
     /// The media title.
     public var title: String?
     /// The main artist or performer.

@@ -143,9 +143,9 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
     /// - Parameter type: The media track type to inspect.
     /// - Returns: An optional `AKMediaTrackGroup` representation.
     public func trackGroup(for type: AKTrackType) async throws -> AKMediaTrackGroup? {
-        guard let playerItem else { return nil }
-
-        guard let group = try await mediaGroup(for: type, in: playerItem.asset) else {
+        guard let playerItem,
+              let group = try await mediaGroup(for: type, in: playerItem.asset)
+        else {
             return nil
         }
 
@@ -287,7 +287,7 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
 
             if let selectedOption = playerItem.currentMediaSelection
                 .selectedMediaOption(in: group),
-                let languageOption = selectedOption.makeNowPlayingInfoLanguageOption()
+               let languageOption = selectedOption.makeNowPlayingInfoLanguageOption()
             {
                 languageOptions.append(languageOption)
             }
@@ -368,10 +368,10 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
             if let ccResolved = try? await selectedTrack(for: .closedCaption) {
                 recordAndBroadcastIfChanged(ccResolved, for: .closedCaption)
             }
-        } else if type == .closedCaption {
-            if let subResolved = try? await selectedTrack(for: .subtitle) {
-                recordAndBroadcastIfChanged(subResolved, for: .subtitle)
-            }
+        } else if type == .closedCaption,
+                  let subResolved = try? await selectedTrack(for: .subtitle)
+        {
+            recordAndBroadcastIfChanged(subResolved, for: .subtitle)
         }
     }
 

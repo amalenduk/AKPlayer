@@ -84,11 +84,13 @@ public struct TestMediaListView: View {
                                 Label("Play in Queue", systemImage: "play.square.stack")
                             }
                         } label: {
-                            Image(systemName: media
-                                .kind == .live ? "dot.radiowaves.left.and.right" :
-                                "play.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(media.kind == .live ? .red : .accentColor)
+                            Image(
+                                systemName: media
+                                    .kind == .live ? "dot.radiowaves.left.and.right" :
+                                    "play.circle.fill"
+                            )
+                            .font(.title2)
+                            .foregroundColor(media.kind == .live ? .red : .accentColor)
                         }
                     }
 

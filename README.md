@@ -288,7 +288,7 @@ Task {
     _ = await player.seek(to: .percentage(50))    // 50% into the duration
     _ = await player.seek(to: .offset(-10))       // Rewind 10 seconds
 }
-player.step(by: 15)                 // Skip forward 15 seconds
+player.step(by: 15)                 // Step forward 15 frames
 ```
 
 ---
@@ -721,8 +721,10 @@ Run the test suite with Xcode on an iOS Simulator:
 ```sh
 xcodebuild test \
   -scheme AKPlayer \
-  -destination "platform=iOS Simulator,name=iPhone 16"
+  -destination "platform=iOS Simulator,OS=18.6,name=iPhone 16"
 ```
+
+Choose an installed simulator runtime that matches your Xcode version if iOS 18.6 is unavailable.
 
 The CI workflow currently runs the package build and tests on an iOS Simulator; it does not provide a separate macOS test run.
 

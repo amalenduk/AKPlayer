@@ -915,12 +915,10 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         }
 
         for type in types {
-            guard let group = cachedTrackGroups.first(where: { $0.type == type }) else { continue }
-
-            guard group.allowsEmptySelection,
-                  type == .subtitle || type == .closedCaption else { continue }
-
-            guard let selected = group.selectedOption,
+            guard let group = cachedTrackGroups.first(where: { $0.type == type }),
+                  group.allowsEmptySelection,
+                  type == .subtitle || type == .closedCaption,
+                  let selected = group.selectedOption,
                   let avOption = selected.option
             else {
                 continue

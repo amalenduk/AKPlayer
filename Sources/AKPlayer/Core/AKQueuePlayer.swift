@@ -316,7 +316,7 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
     private func updateShuffleQueue() {
         let anchorEntry: QueueEntry? = if let currentEntryID,
                                           let match = entries
-                                          .first(where: { $0.id == currentEntryID })
+                                              .first(where: { $0.id == currentEntryID })
         {
             match
         } else if let currentMedia {

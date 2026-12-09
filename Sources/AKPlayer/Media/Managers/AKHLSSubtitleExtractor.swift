@@ -296,9 +296,8 @@ enum AKHLSSubtitleExtractor {
             while index < raw.endIndex, raw[index] == "," || raw[index].isWhitespace {
                 index = raw.index(after: index)
             }
-            guard index < raw.endIndex else { break }
-
-            guard let eqIndex = raw[index...].firstIndex(of: "=") else { break }
+            guard index < raw.endIndex,
+                  let eqIndex = raw[index...].firstIndex(of: "=") else { break }
             let key = raw[index ..< eqIndex]
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .uppercased()

@@ -325,3 +325,102 @@ public struct AKNowPlayableDynamicMetadata: AKNowPlayableDynamicMetadataProtocol
         self.playbackQueueIndex = playbackQueueIndex
     }
 }
+
+// MARK: - AKNowPlayableStaticMetadata + Codable
+
+extension AKNowPlayableStaticMetadata: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case assetURL
+        case mediaTypeRawValue
+        case isLiveStream
+        case title
+        case artist
+        case artwork
+        case albumArtist
+        case albumTitle
+        case collectionIdentifier
+        case externalContentIdentifier
+        case externalUserProfileIdentifier
+        case chapterCount
+        case creditsStartTime
+        case serviceIdentifier
+        case genre
+        case composer
+        case trackNumber
+        case trackCount
+        case discNumber
+        case discCount
+        case isExplicit
+        case releaseDate
+        case descriptionText
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawMediaType = try container.decode(UInt.self, forKey: .mediaTypeRawValue)
+        try self.init(
+            assetURL: container.decode(URL.self, forKey: .assetURL),
+            mediaType: MPNowPlayingInfoMediaType(rawValue: rawMediaType) ?? .none,
+            isLiveStream: container.decode(Bool.self, forKey: .isLiveStream),
+            title: container.decode(String.self, forKey: .title),
+            artist: container.decodeIfPresent(String.self, forKey: .artist),
+            artwork: container.decodeIfPresent(Artwork.self, forKey: .artwork),
+            albumArtist: container.decodeIfPresent(String.self, forKey: .albumArtist),
+            albumTitle: container.decodeIfPresent(String.self, forKey: .albumTitle),
+            collectionIdentifier: container.decodeIfPresent(
+                String.self,
+                forKey: .collectionIdentifier
+            ),
+            externalContentIdentifier: container.decodeIfPresent(
+                String.self,
+                forKey: .externalContentIdentifier
+            ),
+            externalUserProfileIdentifier: container.decodeIfPresent(
+                String.self,
+                forKey: .externalUserProfileIdentifier
+            ),
+            chapterCount: container.decodeIfPresent(Int.self, forKey: .chapterCount),
+            creditsStartTime: container.decodeIfPresent(Double.self, forKey: .creditsStartTime),
+            serviceIdentifier: container.decodeIfPresent(String.self, forKey: .serviceIdentifier),
+            genre: container.decodeIfPresent(String.self, forKey: .genre),
+            composer: container.decodeIfPresent(String.self, forKey: .composer),
+            trackNumber: container.decodeIfPresent(Int.self, forKey: .trackNumber),
+            trackCount: container.decodeIfPresent(Int.self, forKey: .trackCount),
+            discNumber: container.decodeIfPresent(Int.self, forKey: .discNumber),
+            discCount: container.decodeIfPresent(Int.self, forKey: .discCount),
+            isExplicit: container.decodeIfPresent(Bool.self, forKey: .isExplicit),
+            releaseDate: container.decodeIfPresent(Date.self, forKey: .releaseDate),
+            descriptionText: container.decodeIfPresent(String.self, forKey: .descriptionText)
+        )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(assetURL, forKey: .assetURL)
+        try container.encode(mediaType.rawValue, forKey: .mediaTypeRawValue)
+        try container.encode(isLiveStream, forKey: .isLiveStream)
+        try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(artist, forKey: .artist)
+        try container.encodeIfPresent(artwork, forKey: .artwork)
+        try container.encodeIfPresent(albumArtist, forKey: .albumArtist)
+        try container.encodeIfPresent(albumTitle, forKey: .albumTitle)
+        try container.encodeIfPresent(collectionIdentifier, forKey: .collectionIdentifier)
+        try container.encodeIfPresent(externalContentIdentifier, forKey: .externalContentIdentifier)
+        try container.encodeIfPresent(
+            externalUserProfileIdentifier,
+            forKey: .externalUserProfileIdentifier
+        )
+        try container.encodeIfPresent(chapterCount, forKey: .chapterCount)
+        try container.encodeIfPresent(creditsStartTime, forKey: .creditsStartTime)
+        try container.encodeIfPresent(serviceIdentifier, forKey: .serviceIdentifier)
+        try container.encodeIfPresent(genre, forKey: .genre)
+        try container.encodeIfPresent(composer, forKey: .composer)
+        try container.encodeIfPresent(trackNumber, forKey: .trackNumber)
+        try container.encodeIfPresent(trackCount, forKey: .trackCount)
+        try container.encodeIfPresent(discNumber, forKey: .discNumber)
+        try container.encodeIfPresent(discCount, forKey: .discCount)
+        try container.encodeIfPresent(isExplicit, forKey: .isExplicit)
+        try container.encodeIfPresent(releaseDate, forKey: .releaseDate)
+        try container.encodeIfPresent(descriptionText, forKey: .descriptionText)
+    }
+}

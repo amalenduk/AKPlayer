@@ -194,8 +194,7 @@ public extension AKPlayable {
 
     /// Indicates whether the media item is streamed over a network protocol.
     func isOverNetwork() -> Bool {
-        guard !url.isFileURL else { return false }
-        guard let scheme = url.scheme?.lowercased() else { return false }
+        guard !url.isFileURL, let scheme = url.scheme?.lowercased() else { return false }
         return ["http", "https", "rtsp", "rtmp"].contains(scheme)
     }
 }

@@ -320,9 +320,13 @@ public struct AudiobookPlayerView: View {
             } label: {
                 Image(systemName: "forward.end.fill")
                     .font(.title3)
-                    .foregroundColor(.white
-                        .opacity(viewModel.currentChapterIndex + 1 < viewModel.chapters
-                            .count ? 0.9 : 0.3))
+                    .foregroundColor(
+                        .white
+                            .opacity(
+                                viewModel.currentChapterIndex + 1 < viewModel.chapters
+                                    .count ? 0.9 : 0.3
+                            )
+                    )
             }
             .disabled(viewModel.chapters.isEmpty)
         }
@@ -396,8 +400,10 @@ public struct AudiobookPlayerView: View {
                 showingSleepTimerSheet = true
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: viewModel
-                        .sleepTimerOption == .off ? "moon.zzz" : "moon.zzz.fill")
+                    Image(
+                        systemName: viewModel
+                            .sleepTimerOption == .off ? "moon.zzz" : "moon.zzz.fill"
+                    )
                     if viewModel.sleepTimerRemainingSeconds > 0 {
                         Text("\(viewModel.sleepTimerRemainingSeconds / 60)m")
                             .fontWeight(.semibold)
@@ -409,8 +415,10 @@ public struct AudiobookPlayerView: View {
                 .font(.caption)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(viewModel.sleepTimerOption == .off ? Color.white.opacity(0.15) : Color
-                    .yellow.opacity(0.3))
+                .background(
+                    viewModel.sleepTimerOption == .off ? Color.white.opacity(0.15) : Color
+                        .yellow.opacity(0.3)
+                )
                 .foregroundColor(viewModel.sleepTimerOption == .off ? .white : .yellow)
                 .clipShape(Capsule())
             }
@@ -435,10 +443,14 @@ public struct AudiobookPlayerView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(index + 1). \(chapter.title)")
                                     .font(.body)
-                                    .foregroundColor(chapter.title == viewModel.currentChapter?
-                                        .title ? .yellow : .primary)
-                                    .fontWeight(chapter.title == viewModel.currentChapter?
-                                        .title ? .bold : .regular)
+                                    .foregroundColor(
+                                        chapter.title == viewModel.currentChapter?
+                                            .title ? .yellow : .primary
+                                    )
+                                    .fontWeight(
+                                        chapter.title == viewModel.currentChapter?
+                                            .title ? .bold : .regular
+                                    )
 
                                 Text("Starts at \(formatTime(chapter.timeRange.start.seconds))")
                                     .font(.caption)
