@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat)](LICENSE)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Strict%20Swift%206%20Safe-purple.svg?style=flat)](https://swift.org)
 
-**AKPlayer** is a modern AVPlayer playback engine built from the ground up in **Swift 6** with native multi-platform support for **iOS 18+**, **iPadOS 18+**, and **macOS 15+**. It combines a finite-state machine with structured async concurrency, first-class HLS live stream & interstitial ad support, automatic Lock Screen Now Playing integration, and unified UIKit and AppKit rendering views.
+**AKPlayer** is a modern AVPlayer playback engine built from the ground up in **Swift 6** with native support for **iOS 18+** (including iPadOS) and **macOS 15+**. It combines a finite-state machine with structured async concurrency, HLS live stream and interstitial support, Lock Screen Now Playing integration, and UIKit and AppKit rendering views.
 
 📖 **[Read the Full DocC API Documentation & Guides](https://amalenduk.github.io/AKPlayer/documentation/akplayer)**
 
@@ -44,14 +44,14 @@
 
 ## Features
 
-- 📱🖥️ **Native Multi-Platform**: Full support for iOS, iPadOS, and macOS via unified abstractions (`AKPlatformView`, `AKPlatformImage`, `AKPlatformColor`).
-- ⚡️ **Swift 6 Strict Concurrency**: 100% thread-safe with `@MainActor`, `Sendable`, and native `Synchronization.Mutex`.
+- 📱🖥️ **Native Apple Platform Support**: iOS/iPadOS and macOS via unified abstractions (`AKPlatformView`, `AKPlatformImage`, `AKPlatformColor`).
+- ⚡️ **Swift 6 Strict Concurrency**: Built with Swift 6 language mode, `@MainActor`, `Sendable`, and native `Synchronization.Mutex`.
 - 🔄 **Deterministic State Machine**: Clear lifecycle transitions (`idle`, `loading`, `loaded`, `buffering`, `playing`, `paused`, `waitingForNetwork`, `failed`, `stopped`).
 - 🌐 **Automatic Network Recovery**: Seamless reconnect and resume on network recovery via `NWPathMonitor`.
 - 📺 **HLS Interstitial Ads**: Full support for `AVPlayerInterstitialEventController`, cue point markers, fill ranges, and seek restrictions.
 - 🔴 **Live Stream & DVR Engine**: Automatic live detection, low latency tracking, and 1-tap "Jump to Live Edge".
 - 📑 **Playlist & Queue Management**: Built-in `AKQueuePlayer` with loop modes (`.off`, `.one`, `.all`), shuffle, and next/previous transitions.
-- 🎛️ **Now Playing & Remote Commands**: Zero-boilerplate Control Center, Lock Screen, Dynamic Island, and Apple Watch media control integration.
+- 🎛️ **Now Playing & Remote Commands**: Control Center and Lock Screen metadata and remote-command integration; system surfaces such as Dynamic Island and Apple Watch depend on OS behavior and configuration.
 - 💬 **Subtitles & Multi-Audio**: Discovery and selection of audio tracks, subtitles (CC / SDH), and accessibility descriptions matching system preferences.
 - 🏷️ **Chapters & Metadata Provider**: Async extraction of ID3/HLS static and timed metadata along with chapter timelines.
 - 🎨 **Video Rendering View**: Platform-native `AKPlayerView` for rendering video with AVFoundation.
@@ -68,8 +68,10 @@
 | Platform | Minimum Deployment Target | Swift Version | Xcode Version |
 | :--- | :--- | :--- | :--- |
 | **iOS** | 18.0+ | 6.0+ | 16.0+ |
-| **iPadOS** | 18.0+ | 6.0+ | 16.0+ |
+| **iPadOS** | 18.0+ (same iOS deployment target) | 6.0+ | 16.0+ |
 | **macOS** | 15.0+ | 6.0+ | 16.0+ |
+
+The Swift package declares deployment targets for iOS 18 and macOS 15; iPadOS uses the iOS deployment target. tvOS, watchOS, and visionOS are not declared package platforms.
 
 ---
 
@@ -118,7 +120,7 @@ struct ContentView: View {
             HStack(spacing: 20) {
                 Button("Play") { player.play() }
                 Button("Pause") { player.pause() }
-                Button("Jump 15s") { player.step(by: 15) }
+                Button("Step 15 frames") { player.step(by: 15) }
             }
             .padding()
         }
@@ -278,12 +280,14 @@ player.pause()
 player.stop()
 
 // Change playback speed
-player.play(at: .fast2x) // or custom: AKPlaybackRate(rate: 1.75)
+player.play(at: .superfast) // 2.0x; or custom: AKPlaybackRate(rate: 1.75)
 
 // Seeking to time, percentage, or live broadcast
-player.seek(to: .seconds(45))       // 45 seconds from start
-player.seek(to: .percentage(50))    // 50% into the duration
-player.seek(to: .offset(-10))       // Rewind 10 seconds
+Task {
+    _ = await player.seek(to: .seconds(45))       // 45 seconds from start
+    _ = await player.seek(to: .percentage(50))    // 50% into the duration
+    _ = await player.seek(to: .offset(-10))       // Rewind 10 seconds
+}
 player.step(by: 15)                 // Skip forward 15 seconds
 ```
 
@@ -385,10 +389,13 @@ player.load(media: liveMedia, autoPlay: true)
 
 // Check live stream capabilities
 if player.isLive {
-    print("Broadcasting Live. Duration: \(player.duration)")
-    
-    // Jump straight to the live broadcast head
-    player.jumpToLive()
+    print("Broadcasting Live. Duration: \(player.currentItemDuration.seconds)")
+
+    // Jump to the live edge (the seek completes asynchronously)
+    Task {
+        let didJump = await player.jumpToLive()
+        print("Jumped to live edge: \(didJump)")
+    }
 }
 
 // Observe player events for live status & time updates
@@ -411,14 +418,15 @@ Task {
 Schedule pre-rolls, mid-rolls, and post-rolls with `AVPlayerInterstitialEventController` integration. The demo app includes an interactive progress bar showing interstitial markers and enforcing seek restrictions.
 
 ```swift
+import AVFoundation
+
 // Schedule a mid-roll ad break at 30 seconds
-let adEvent = AKInterstitialScheduleConfig(
-    identifier: "midroll-1",
-    time: 30.0,
+player.interstitialService.schedule(
+    at: CMTime(seconds: 30, preferredTimescale: 600),
     templateItems: [AVPlayerItem(url: adVideoURL)],
+    identifier: "midroll-1",
     restrictions: [.constrainsSeekingForwardInPrimaryContent] // non-skippable
 )
-player.interstitialService.schedule(adEvent)
 ```
 
 ---
@@ -432,14 +440,16 @@ var config = AKPlayerConfiguration()
 config.isNowPlayingEnabled = true
 let player = AKPlayer(configuration: config)
 
-// Attach rich metadata to your media (using AKPlatformImage for cross-platform UIKit/AppKit support)
-let metadata = AKMediaStaticMetadata(
+// Attach Now Playing metadata to your media.
+let metadata = AKNowPlayableStaticMetadata(
+    assetURL: videoURL,
+    mediaType: .video,
+    isLiveStream: false,
     title: "WWDC Keynote",
     artist: "Apple Inc.",
-    albumTitle: "Special Events",
-    artworkImage: AKPlatformImage(named: "keynote_cover")
+    albumTitle: "Special Events"
 )
-let media = AKMedia(url: videoURL, metadata: metadata)
+let media = AKMedia(url: videoURL, staticMetadata: metadata)
 player.load(media: media, autoPlay: true)
 ```
 
@@ -450,19 +460,27 @@ player.load(media: media, autoPlay: true)
 Query available tracks, observe external accessibility changes, and select preferred languages:
 
 ```swift
-// Fetch available audio tracks and subtitles
-let audioTracks = try await player.currentMedia?.trackSelection.availableTracks(for: .audio)
-let subtitles = try await player.currentMedia?.trackSelection.availableTracks(for: .subtitle)
+Task {
+    guard let media = player.currentMedia else { return }
 
-// Select a specific subtitle option or turn off
-if let spanish = subtitles?.first(where: { $0.displayName == "Spanish" }) {
-    try await player.currentMedia?.trackSelection.select(spanish, for: .subtitle)
-} else {
-    try await player.currentMedia?.trackSelection.select(.off, for: .subtitle)
+    do {
+        let audioTracks = try await media.trackSelection.availableTracks(for: .audio)
+        let subtitles = try await media.trackSelection.availableTracks(for: .subtitle)
+        print("Audio tracks: \(audioTracks.map(\.title))")
+
+        // Select a specific subtitle option or turn subtitles off.
+        if let spanish = subtitles.first(where: { $0.title == "Spanish" }) {
+            try await media.trackSelection.select(spanish, for: .subtitle)
+        } else {
+            try await media.trackSelection.select(.off, for: .subtitle)
+        }
+
+        // Use the user's system accessibility preferences.
+        try await media.trackSelection.selectPreferredTrack(for: .closedCaption)
+    } catch {
+        print("Track selection failed: \(error)")
+    }
 }
-
-// Automatically choose based on user's system accessibility preferences
-try await player.currentMedia?.trackSelection.selectPreferredTrack(for: .closedCaption)
 ```
 
 ---
@@ -472,12 +490,10 @@ try await player.currentMedia?.trackSelection.selectPreferredTrack(for: .closedC
 Extract chapter markers and metadata on the fly:
 
 ```swift
-// Observe chapters
-Task {
-    if let chapters = try? await player.currentMedia?.chapterService.chapters() {
-        for chapter in chapters {
-            print("Chapter: \(chapter.title), Time: \(chapter.timeRange.start.seconds)")
-        }
+// Read the chapter snapshot after the media item's metadata has loaded.
+if let media = player.currentMedia {
+    for chapter in media.chapterService.chapters {
+        print("Chapter: \(chapter.title), Time: \(chapter.timeRange.start.seconds)")
     }
 }
 
@@ -489,7 +505,7 @@ if let currentChapter = player.currentMedia?.chapterService.currentChapter(at: p
 
 ---
 
-### 8. Audio Session & Interruption Handling
+### 8. Audio Session & Interruption Handling (iOS/iPadOS)
 
 `AKAudioSessionService` manages audio session configuration, while `AKAudioSessionRouteChangesObserver` exposes route-change events:
 
@@ -520,9 +536,11 @@ Effortlessly support Picture-in-Picture:
 let pipController = AKPictureInPictureController(playerLayer: playerView.playerLayer)
 pipController.delegate = self
 
-// Toggle PiP
-if pipController.isPictureInPicturePossible {
-    pipController.startPictureInPicture()
+// Create the controller only when PiP is supported, then start when possible.
+if let pipController = AKPictureInPictureController(playerLayer: playerView.playerLayer),
+   pipController.isPictureInPicturePossible {
+    pipController.delegate = self
+    pipController.start()
 }
 ```
 
@@ -591,7 +609,7 @@ config.maxBufferRetryCount = 3             // Auto-retry attempts before marking
 
 // Features
 config.isNowPlayingEnabled = true           // Enable Lock Screen / Control Center integration
-config.isIdleTimerDisabledForPlaying = true // Prevent device from sleeping during playback
+config.idleTimerDisabledForStates = [.buffering, .playing] // Prevent screen sleep in these states
 config.automaticallyPreservesTimeOffsetFromLive = true
 
 let player = AKPlayer(configuration: config)
@@ -691,6 +709,22 @@ To run the demo:
 1. Open `Examples/AKPlayerDemo/AKPlayerDemo.xcodeproj` in **Xcode 16+**.
 2. Select an **iOS 18+ Simulator** (e.g., iPhone 16).
 3. Press **Run** (⌘R).
+
+---
+
+## Tests
+
+The package uses Swift Testing. Its tests cover player and queue behavior, live-stream seeking, interstitial markers, track selection, metadata and chapters, subtitles, looping, FairPlay, SharePlay, audio processing, and video quality selection.
+
+Run the test suite with Xcode on an iOS Simulator:
+
+```sh
+xcodebuild test \
+  -scheme AKPlayer \
+  -destination "platform=iOS Simulator,name=iPhone 16"
+```
+
+The CI workflow currently runs the package build and tests on an iOS Simulator; it does not provide a separate macOS test run.
 
 ---
 
