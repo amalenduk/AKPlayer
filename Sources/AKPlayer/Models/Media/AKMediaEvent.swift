@@ -70,6 +70,9 @@ public enum AKMediaEvent: Sendable {
     /// Track selection event for audio, subtitle, closed captions, and alternative video tracks.
     case trackSelection(AKTrackSelectionEvent)
 
+    /// Media track inspection event for container and player-item tracks (`video`, `audio`, etc.).
+    case tracks(AKMediaTracksEvent)
+
     /// Adaptive video-quality preference event.
     case videoQuality(AKVideoQualityEvent)
 
@@ -106,6 +109,8 @@ extension AKMediaEvent: Equatable {
         case let (.presentationSizeDidChange(l), .presentationSizeDidChange(r)):
             l == r
         case let (.trackSelection(l), .trackSelection(r)):
+            l == r
+        case let (.tracks(l), .tracks(r)):
             l == r
         case let (.videoQuality(l), .videoQuality(r)):
             l == r

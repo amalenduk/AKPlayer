@@ -56,6 +56,11 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         _trackSelectionService
     }
 
+    /// Service responsible for inspecting container and player-item media tracks.
+    public var tracksService: any AKMediaTracksServiceProtocol {
+        _tracksService
+    }
+
     /// Service responsible for adaptive HLS video-quality preferences.
     public var videoQualityService: any AKVideoQualityServiceProtocol {
         _videoQualityService
@@ -89,6 +94,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
     private let playerItemInitService: any AKPlayerItemInitServiceProtocol
     private var _seekingThroughMediaService: (any AKSeekingThroughMediaServiceProtocol)!
     private var _trackSelectionService: AKTrackSelectionService!
+    private var _tracksService: AKMediaTracksService!
     private var _videoQualityService: AKVideoQualityService!
     private var _metadataProvider: AKMediaMetadataProvider!
     private var _chapterService: AKChapterService!
@@ -117,6 +123,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         // Direct initialization of child services
         _seekingThroughMediaService = AKSeekingThroughMediaService(mediaManager: self)
         _trackSelectionService = AKTrackSelectionService(mediaManager: self)
+        _tracksService = AKMediaTracksService(mediaManager: self)
         _videoQualityService = AKVideoQualityService(mediaManager: self)
         _metadataProvider = AKMediaMetadataProvider(mediaManager: self)
         _chapterService = AKChapterService(mediaManager: self)
@@ -136,7 +143,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
             // 2. Attach live timed metadata output
             attachMetadataOutput(to: customItem)
 
-            // 3. Start observing tracks and notifications
+            // 3. Start observing media selection notifications and quality preferences
             _trackSelectionService.startObserving()
             _videoQualityService.refreshForCurrentItem()
             _playerItemNotificationsObserver.startObserving(playerItem: customItem)
@@ -215,7 +222,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         bindObservers(to: newItem)
         state = .playerItemLoaded
 
-        // Start observing track changes and selections on the active player item
+        // Start observing media selection notifications and quality preferences
         _trackSelectionService.startObserving()
         _videoQualityService.refreshForCurrentItem()
 
@@ -234,6 +241,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
         _metadataProvider.resetSession()
         _chapterService.resetSession()
         _trackSelectionService.resetSession()
+        _tracksService.resetSession()
         _videoQualityService.refreshForCurrentItem()
         _subtitleOutputService.resetSession()
         _playerItemNotificationsObserver.stopObserving()
@@ -353,12 +361,18 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
                 switch observedItem.status {
                 case .readyToPlay:
                     state = .readyToPlay
+                    _tracksService.refreshFromPlayerItem(observedItem)
+                    Task { [weak self] in
+                        await self?._trackSelectionService.reloadTracksAndSelections()
+                    }
                 case .failed:
-                    let underlyingError = observedItem.error ?? NSError(
-                        domain: "AKPlayer",
-                        code: -1,
-                        userInfo: nil
-                    )
+                    let underlyingError =
+                        observedItem.error
+                            ?? NSError(
+                                domain: "AKPlayer",
+                                code: -1,
+                                userInfo: nil
+                            )
                     error =
                         .playerItemLoadingFailed(
                             reason: .statusLoadingFailed(error: underlyingError)
@@ -381,17 +395,34 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
 
         // 3. Presentation Resolution Size
         observations.append(
-            item.observe(\.presentationSize, options: [
-                .initial,
-                .new,
-            ]) { [weak self] observedItem, _ in
+            item.observe(
+                \.presentationSize,
+                options: [
+                    .initial,
+                    .new,
+                ]
+            ) { [weak self] observedItem, _ in
                 guard let self else { return }
                 let size = observedItem.presentationSize
                 emit(.presentationSizeDidChange(size))
+                if size.width > 0, size.height > 0 {
+                    _tracksService.refreshFromPlayerItem(observedItem)
+                }
             }
         )
 
-        // 4. Timebase
+        // 4. Item Tracks (single shared observer driving track inspection and selection groups)
+        observations.append(
+            item.observe(\.tracks, options: [.initial, .new]) { [weak self] observedItem, _ in
+                guard let self else { return }
+                _tracksService.refreshFromPlayerItem(observedItem)
+                Task { [weak self] in
+                    await self?._trackSelectionService.reloadTracksAndSelections()
+                }
+            }
+        )
+
+        // 5. Timebase
         observations.append(
             item.observe(\.timebase, options: [.initial, .new]) { [weak self] observedItem, _ in
                 guard let self else { return }
@@ -402,10 +433,13 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
 
         // 6. Loaded Time Ranges
         observations.append(
-            item.observe(\.loadedTimeRanges, options: [
-                .initial,
-                .new,
-            ]) { [weak self] observedItem, _ in
+            item.observe(
+                \.loadedTimeRanges,
+                options: [
+                    .initial,
+                    .new,
+                ]
+            ) { [weak self] observedItem, _ in
                 guard let self else { return }
                 let ranges = observedItem.loadedTimeRanges.map(\.timeRangeValue)
                 emit(.loadedTimeRangesDidChange(ranges))
@@ -414,10 +448,13 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
 
         // 7. Seekable Time Ranges
         observations.append(
-            item.observe(\.seekableTimeRanges, options: [
-                .initial,
-                .new,
-            ]) { [weak self] observedItem, _ in
+            item.observe(
+                \.seekableTimeRanges,
+                options: [
+                    .initial,
+                    .new,
+                ]
+            ) { [weak self] observedItem, _ in
                 guard let self else { return }
                 let ranges = observedItem.seekableTimeRanges.map(\.timeRangeValue)
                 emit(.seekableTimeRangesDidChange(ranges))
@@ -458,7 +495,8 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
             }
             async let meta: () = _metadataProvider.loadMetadata()
             async let chapters: () = _chapterService.loadChapters()
-            _ = await (meta, chapters)
+            async let inspectedTracks: () = _tracksService.loadTracksFromAsset()
+            _ = await (meta, chapters, inspectedTracks)
         }
     }
 
@@ -481,6 +519,14 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
             for await event in _trackSelectionService.events {
                 guard !Task.isCancelled else { break }
                 emit(.trackSelection(event))
+            }
+        }
+
+        let tracksInspectionTask = Task { [weak self] in
+            guard let self else { return }
+            for await event in _tracksService.events {
+                guard !Task.isCancelled else { break }
+                emit(.tracks(event))
             }
         }
 
@@ -527,6 +573,7 @@ public final class AKMediaManager: NSObject, AKMediaManagerProtocol, @unchecked 
 
         childServiceTasks = [
             trackTask,
+            tracksInspectionTask,
             videoQualityTask,
             notifTask,
             metaTask,

@@ -126,6 +126,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
     private var chaptersObservationTask: Task<Void, Never>?
     /// Active task observing track selection updates.
     private var trackSelectionObservationTask: Task<Void, Never>?
+    /// Active task observing inspected media track updates (e.g. audio-only detection).
+    private var tracksObservationTask: Task<Void, Never>?
     /// Active task resolving `.url` or oversized `.data` artwork for Now Playing display.
     private var artworkFetchTask: Task<Void, Never>?
 
@@ -189,6 +191,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         chaptersObservationTask = nil
         trackSelectionObservationTask?.cancel()
         trackSelectionObservationTask = nil
+        tracksObservationTask?.cancel()
+        tracksObservationTask = nil
         artworkFetchTask?.cancel()
         artworkFetchTask = nil
         AKLogger.logDeinit(
@@ -232,6 +236,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         chaptersObservationTask = nil
         trackSelectionObservationTask?.cancel()
         trackSelectionObservationTask = nil
+        tracksObservationTask?.cancel()
+        tracksObservationTask = nil
         clearCachedArtwork()
 
         clearCachedLanguageOptions()
@@ -458,6 +464,7 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         metadataObservationTask?.cancel()
         chaptersObservationTask?.cancel()
         trackSelectionObservationTask?.cancel()
+        tracksObservationTask?.cancel()
 
         mediaObservationTask = Task { @MainActor [weak self, weak media] in
             guard let stream = media?.events else { return }
@@ -503,6 +510,16 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
             for await event in stream {
                 guard !Task.isCancelled, let self else { break }
                 if case .chaptersDidChange = event {
+                    updateNowPlayingInfo()
+                }
+            }
+        }
+
+        tracksObservationTask = Task { @MainActor [weak self, weak media] in
+            guard let stream = media?.tracksService.events else { return }
+            for await event in stream {
+                guard !Task.isCancelled, let self else { break }
+                if case .hasVideoTracksDidChange = event {
                     updateNowPlayingInfo()
                 }
             }

@@ -98,10 +98,6 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
         var lastKnownAvailableTracks: [AKTrackType: [AKMediaTrackOption]] = [:]
         /// Background task observing system accessibility caption preferences.
         var observationTask: Task<Void, Never>?
-        /// Observer for player item tracks changes.
-        var tracksObservation: NSKeyValueObservation?
-        /// Observer for player item status changes.
-        var statusObservation: NSKeyValueObservation?
     }
 
     // MARK: - Properties
@@ -137,8 +133,6 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
     deinit {
         state.withLock {
             $0.observationTask?.cancel()
-            $0.tracksObservation?.invalidate()
-            $0.statusObservation?.invalidate()
         }
         eventBroadcaster.finish()
     }
@@ -427,24 +421,18 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
             $0.lastKnownSelection.removeAll()
             $0.lastKnownAvailableTracks.removeAll()
             $0.observationTask?.cancel()
-            $0.tracksObservation?.invalidate()
-            $0.statusObservation?.invalidate()
             $0.observationTask = nil
-            $0.tracksObservation = nil
-            $0.statusObservation = nil
         }
     }
 
     // MARK: - External Change Observation
 
-    /// Sets up observation for system-level media selection and track changes.
+    /// Sets up observation for system-level media selection changes.
     private func startObservingExternalChanges() {
         guard let playerItem else { return }
 
         state.withLock {
             $0.observationTask?.cancel()
-            $0.tracksObservation?.invalidate()
-            $0.statusObservation?.invalidate()
         }
 
         let task = Task { [weak self, weak playerItem] in
@@ -459,31 +447,8 @@ public final class AKTrackSelectionService: AKTrackSelectionServiceProtocol,
             }
         }
 
-        let tracksObs = playerItem.observe(\.tracks, options: [
-            .initial,
-            .new,
-        ]) { [weak self] _, _ in
-            Task { [weak self] in
-                guard let self else { return }
-                await self.reloadTracksAndSelections()
-            }
-        }
-
-        let statusObs = playerItem.observe(\.status, options: [
-            .initial,
-            .new,
-        ]) { [weak self] item, _ in
-            guard item.status == .readyToPlay else { return }
-            Task { [weak self] in
-                guard let self else { return }
-                await self.reloadTracksAndSelections()
-            }
-        }
-
         state.withLock {
             $0.observationTask = task
-            $0.tracksObservation = tracksObs
-            $0.statusObservation = statusObs
         }
     }
 

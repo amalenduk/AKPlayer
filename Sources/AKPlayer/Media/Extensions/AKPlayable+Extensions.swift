@@ -157,6 +157,11 @@ public extension AKPlayable {
         manager.trackSelectionService
     }
 
+    /// Underlying container and player-item media tracks inspection service.
+    var tracksService: any AKMediaTracksServiceProtocol {
+        manager.tracksService
+    }
+
     /// Adaptive HLS video-quality preference service.
     var videoQuality: any AKVideoQualityServiceProtocol {
         manager.videoQualityService
@@ -224,7 +229,7 @@ public extension AKPlayable {
 
 public extension AKPlayable {
     /// Evaluates whether this media item represents audio-only content based on explicit metadata,
-    /// file extensions, or heuristic title/URL keywords.
+    /// file extensions, inspected media tracks, or heuristic title/URL keywords.
     var isAudioOnly: Bool {
         if staticMetadata?.mediaType == .audio {
             return true
@@ -237,6 +242,14 @@ public extension AKPlayable {
         ]
         if audioExtensions.contains(ext) {
             return true
+        }
+
+        if let hasVideoTracks = tracksService.hasVideoTracks {
+            return !hasVideoTracks
+        }
+
+        if staticMetadata?.mediaType == .video {
+            return false
         }
 
         let urlString = url.absoluteString.lowercased()

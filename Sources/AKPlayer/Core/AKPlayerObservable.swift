@@ -277,6 +277,12 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// A description of the latest error while loading or selecting track options.
     public private(set) var trackSelectionError: String?
 
+    /// Inspected container and player-item tracks for the current media.
+    public private(set) var mediaTracks: [AKMediaTrack] = []
+
+    /// Whether the inspected tracks contain video (`nil` before tracks finish loading).
+    public private(set) var hasVideoTracks: Bool?
+
     /// Quality preferences supported by the current media item.
     public private(set) var availableVideoQualityPreferences: [AKVideoQualityPreference] = []
 
@@ -294,6 +300,11 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// The current media's track-selection service.
     public var trackSelectionService: (any AKTrackSelectionServiceProtocol)? {
         currentMedia?.trackSelection
+    }
+
+    /// The current media's track-inspection service.
+    public var tracksService: (any AKMediaTracksServiceProtocol)? {
+        currentMedia?.tracksService
     }
 
     /// The current media's adaptive video-quality service.
@@ -439,6 +450,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
             refreshCapabilities(for: media)
             chapters = media.chapterService.chapters
             currentChapter = media.chapterService.currentChapter(at: player.currentTime)
+            mediaTracks = media.tracksService.tracks
+            hasVideoTracks = media.tracksService.hasVideoTracks
             observeTrackSelection(for: media)
         }
 
@@ -1122,6 +1135,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
             selectedClosedCaptionTrack = nil
             selectedVideoAlternativeTrack = nil
             selectedAudioDescriptionTrack = nil
+            mediaTracks = []
+            hasVideoTracks = nil
             availableVideoQualityPreferences = []
             availableVideoQualityOptions = []
             selectedVideoQualityPreference = .automatic
@@ -1176,6 +1191,8 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         subtitleCueHistory = media?.subtitleOutput.cueHistory ?? []
         isSubtitleOutputRunning = media?.subtitleOutput.isRunning ?? false
         isLive = player.isLive
+        mediaTracks = media?.tracksService.tracks ?? []
+        hasVideoTracks = media?.tracksService.hasVideoTracks
         adMarkers = []
         currentAdMarker = nil
         isInterstitialActive = false
@@ -1253,6 +1270,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         case let .trackSelection(trackEvent):
             handleTrackSelection(trackEvent)
 
+        case let .tracks(tracksEvent):
+            handleTracksEvent(tracksEvent)
+
         case let .videoQuality(qualityEvent):
             handleVideoQuality(qualityEvent)
 
@@ -1292,6 +1312,16 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
 
         case let .selectedTrackDidChange(option, type):
             updateSelectedTrack(option, for: type)
+        }
+    }
+
+    private func handleTracksEvent(_ event: AKMediaTracksEvent) {
+        switch event {
+        case let .tracksDidChange(updatedTracks):
+            mediaTracks = updatedTracks
+
+        case let .hasVideoTracksDidChange(resolvedHasVideo):
+            hasVideoTracks = resolvedHasVideo
         }
     }
 
