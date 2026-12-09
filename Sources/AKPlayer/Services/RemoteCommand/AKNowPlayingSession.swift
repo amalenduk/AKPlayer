@@ -336,15 +336,17 @@ public final class AKNowPlayingSession: AKNowPlayingSessionProtocol {
 
         let target = remote.addTarget { [weak self] event in
             if Thread.isMainThread {
-                MainActor.assumeIsolated {
+                return MainActor.assumeIsolated {
                     self?.handle(command, event: event) ?? .commandFailed
                 }
             } else {
-                DispatchQueue.main.sync {
-                    MainActor.assumeIsolated {
-                        self?.handle(command, event: event) ?? .commandFailed
-                    }
+                // Hop asynchronously instead of DispatchQueue.main.sync to avoid deadlocking if the
+                // main thread is currently waiting on MPRemoteCommandCenter's callback queue.
+                nonisolated(unsafe) let capturedEvent = event
+                Task { @MainActor [weak self] in
+                    _ = self?.handle(command, event: capturedEvent)
                 }
+                return .success
             }
         }
 

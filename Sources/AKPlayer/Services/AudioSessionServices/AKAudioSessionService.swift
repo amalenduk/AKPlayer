@@ -65,16 +65,6 @@ import AVFoundation
     // MARK: - AKAudioSessionServiceProtocol Default Implementations
 
     public extension AKAudioSessionServiceProtocol {
-        /// Convenience overload configuring category with optional defaults.
-        func setCategory(
-            _ category: AVAudioSession.Category,
-            mode: AVAudioSession.Mode = .default,
-            policy: AVAudioSession.RouteSharingPolicy = .default,
-            options: AVAudioSession.CategoryOptions = []
-        ) throws {
-            try setCategory(category, mode: mode, policy: policy, options: options)
-        }
-
         /// Convenience overload using `routeSharingPolicy` label matching AVFoundation.
         func setCategory(
             _ category: AVAudioSession.Category,

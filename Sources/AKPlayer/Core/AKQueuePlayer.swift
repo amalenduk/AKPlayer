@@ -23,8 +23,14 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
     /// Index of the active media item in the current queue representation.
     public var currentIndex: Int? {
+        if let currentEntryID,
+           let match = activeEntries.firstIndex(where: { $0.id == currentEntryID })
+        {
+            return match
+        }
         guard let currentMedia else { return nil }
-        return activeItems.firstIndex(where: { $0.url == currentMedia.url })
+        return activeEntries.firstIndex(where: { $0.item === currentMedia })
+            ?? activeEntries.firstIndex(where: { $0.item.url == currentMedia.url })
     }
 
     /// Repeat mode governing queue iteration behavior. Defaults to `.off`.
@@ -82,10 +88,26 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
     // MARK: - Private State
 
-    private var shuffledItems: [any AKPlayable] = []
+    private struct QueueEntry {
+        let id: UUID
+        let item: any AKPlayable
+
+        init(item: any AKPlayable) {
+            id = UUID()
+            self.item = item
+        }
+    }
+
+    private var entries: [QueueEntry] = []
+    private var shuffledEntries: [QueueEntry] = []
+    private var currentEntryID: UUID?
+
+    private var activeEntries: [QueueEntry] {
+        isShuffleEnabled ? shuffledEntries : entries
+    }
 
     private var activeItems: [any AKPlayable] {
-        isShuffleEnabled ? shuffledItems : items
+        activeEntries.map(\.item)
     }
 
     private var queueEventsTask: Task<Void, Never>?
@@ -138,14 +160,23 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
         autoPlay: Bool = true
     ) {
         self.items = items
+        entries = items.map { QueueEntry(item: $0) }
+
+        let targetEntry: QueueEntry? = entries.indices.contains(startIndex)
+            ? entries[startIndex]
+            : nil
+        currentEntryID = targetEntry?.id
+
         if isShuffleEnabled {
             updateShuffleQueue()
+        } else {
+            shuffledEntries = []
         }
+
         publishQueueEvent(.itemsLoaded(items: items, startIndex: startIndex, autoPlay: autoPlay))
 
-        guard activeItems.indices.contains(startIndex) else { return }
-        let targetMedia = activeItems[startIndex]
-        load(media: targetMedia, autoPlay: autoPlay, at: nil)
+        guard let targetEntry else { return }
+        load(media: targetEntry.item, autoPlay: autoPlay, at: nil)
         nowPlayingManager?.updateNowPlayingInfo()
     }
 
@@ -159,19 +190,10 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
         guard canPlayNext, let currentIndex else { return }
 
         let nextIndex = currentIndex + 1
-        if nextIndex < activeItems.count {
-            let target = activeItems[nextIndex]
-            if target.url == currentMedia?.url {
-                replayCurrentItem(fromEnd: false)
-            } else {
-                load(media: target, autoPlay: true, at: .seconds(0))
-            }
-        } else if repeatMode == .all, let firstItem = activeItems.first {
-            if firstItem.url == currentMedia?.url {
-                replayCurrentItem(fromEnd: false)
-            } else {
-                load(media: firstItem, autoPlay: true, at: .seconds(0))
-            }
+        if nextIndex < activeEntries.count {
+            activateEntry(activeEntries[nextIndex])
+        } else if repeatMode == .all, let firstEntry = activeEntries.first {
+            activateEntry(firstEntry)
         }
     }
 
@@ -195,39 +217,27 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
         let previousIndex = currentIndex - 1
         if previousIndex >= 0 {
-            let target = activeItems[previousIndex]
-            if target.url == currentMedia?.url {
-                replayCurrentItem(fromEnd: false)
-            } else {
-                load(media: target, autoPlay: true, at: .seconds(0))
-            }
-        } else if repeatMode == .all, let lastItem = activeItems.last {
-            if lastItem.url == currentMedia?.url {
-                replayCurrentItem(fromEnd: false)
-            } else {
-                load(media: lastItem, autoPlay: true, at: .seconds(0))
-            }
+            activateEntry(activeEntries[previousIndex])
+        } else if repeatMode == .all, let lastEntry = activeEntries.last {
+            activateEntry(lastEntry)
         }
     }
 
     /// Jumps directly to the item at the specified queue index.
     /// - Parameter index: Target 0-based queue index.
     public func jumpTo(index: Int) {
-        guard activeItems.indices.contains(index) else { return }
-        let target = activeItems[index]
-        if target.url == currentMedia?.url {
-            replayCurrentItem(fromEnd: false)
-        } else {
-            load(media: target, autoPlay: true, at: .seconds(0))
-        }
+        guard activeEntries.indices.contains(index) else { return }
+        activateEntry(activeEntries[index])
     }
 
     /// Appends a new item to the end of the queue.
     /// - Parameter item: The playable media item to append.
     public func append(_ item: any AKPlayable) {
+        let entry = QueueEntry(item: item)
         items.append(item)
+        entries.append(entry)
         if isShuffleEnabled {
-            shuffledItems.append(item)
+            shuffledEntries.append(entry)
         }
         publishQueueEvent(.itemAdded(item, at: items.count - 1))
         nowPlayingManager?.updateNowPlayingInfo()
@@ -239,9 +249,11 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
     ///   - index: The 0-based target index position.
     public func insert(_ item: any AKPlayable, at index: Int) {
         guard items.indices.contains(index) || index == items.count else { return }
+        let entry = QueueEntry(item: item)
         items.insert(item, at: index)
+        entries.insert(entry, at: index)
         if isShuffleEnabled {
-            shuffledItems.append(item)
+            shuffledEntries.append(entry)
         }
         publishQueueEvent(.itemAdded(item, at: index))
         nowPlayingManager?.updateNowPlayingInfo()
@@ -251,10 +263,14 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
     /// - Parameter index: The 0-based index of the item to remove.
     public func remove(at index: Int) {
         guard items.indices.contains(index) else { return }
+        let removedEntry = entries.remove(at: index)
         let removedItem = items.remove(at: index)
 
         if isShuffleEnabled {
-            shuffledItems.removeAll(where: { $0.url == removedItem.url })
+            shuffledEntries.removeAll(where: { $0.id == removedEntry.id })
+        }
+        if currentEntryID == removedEntry.id {
+            currentEntryID = nil
         }
         publishQueueEvent(.itemRemoved(removedItem, at: index))
         nowPlayingManager?.updateNowPlayingInfo()
@@ -269,6 +285,8 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
               items.indices.contains(destinationIndex)
         else { return }
 
+        let entry = entries.remove(at: sourceIndex)
+        entries.insert(entry, at: destinationIndex)
         let item = items.remove(at: sourceIndex)
         items.insert(item, at: destinationIndex)
         publishQueueEvent(.itemMoved(item, from: sourceIndex, to: destinationIndex))
@@ -277,17 +295,45 @@ public class AKQueuePlayer: AKPlayer, AKQueuePlayerProtocol {
 
     // MARK: - Private Queue Helpers
 
-    /// Rebuilds the internal randomized queue order when shuffle mode is toggled or current item
-    /// changes.
+    private func activateEntry(_ targetEntry: QueueEntry) {
+        let wasSameSlot = (currentEntryID == targetEntry.id)
+        currentEntryID = targetEntry.id
+
+        if targetEntry.item === currentMedia {
+            replayCurrentItem(fromEnd: false)
+            if !wasSameSlot {
+                publishQueueEvent(
+                    .currentItemDidChange(item: targetEntry.item, index: currentIndex)
+                )
+            }
+        } else {
+            load(media: targetEntry.item, autoPlay: true, at: .seconds(0))
+        }
+    }
+
+    /// Rebuilds the internal randomized queue order when shuffle mode is toggled or a new queue
+    /// loads.
     private func updateShuffleQueue() {
-        guard let currentMedia else {
-            shuffledItems = items.shuffled()
+        let anchorEntry: QueueEntry? = if let currentEntryID,
+                                          let match = entries
+                                          .first(where: { $0.id == currentEntryID })
+        {
+            match
+        } else if let currentMedia {
+            entries.first(where: { $0.item === currentMedia })
+                ?? entries.first(where: { $0.item.url == currentMedia.url })
+        } else {
+            nil
+        }
+
+        guard let anchorEntry else {
+            shuffledEntries = entries.shuffled()
             return
         }
 
-        var remaining = items.filter { $0.url != currentMedia.url }
+        var remaining = entries.filter { $0.id != anchorEntry.id }
         remaining.shuffle()
-        shuffledItems = [currentMedia] + remaining
+        shuffledEntries = [anchorEntry] + remaining
     }
 
     /// Attaches an observation task to the events stream to detect natural end of track playback.

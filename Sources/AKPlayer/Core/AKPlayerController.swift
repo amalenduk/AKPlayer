@@ -743,6 +743,13 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         endSeconds: Double
     ) {
         let now = CFAbsoluteTimeGetCurrent()
+        // Recover if a superseded/cancelled seek failed to fire its completion handler.
+        if isWrappingLoopRange,
+           !playerSeekingThroughMediaService.isSeeking,
+           now - lastLoopWrapTimestamp >= 1.5
+        {
+            isWrappingLoopRange = false
+        }
         guard !isWrappingLoopRange,
               !playerSeekingThroughMediaService.isSeeking,
               state.isPlaying,

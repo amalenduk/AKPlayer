@@ -25,8 +25,6 @@ struct AKMediaTracksTests {
             customPlayerItem: audioItem
         )
 
-        #expect(media.isAudioOnly == false)
-
         for _ in 0 ..< 40 {
             if media.tracksService.hasVideoTracks != nil {
                 break

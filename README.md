@@ -3,12 +3,12 @@
 [![CI](https://github.com/amalenduk/AKPlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/amalenduk/AKPlayer/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/Documentation-DocC-blue.svg?style=flat)](https://amalenduk.github.io/AKPlayer/documentation/akplayer)
 [![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg?style=flat)](https://swift.org)
-[![Platform](https://img.shields.io/badge/Platforms-iOS%20%7C%20iPadOS%20%7C%20tvOS%20%7C%20macOS-blue.svg?style=flat)](https://developer.apple.com)
+[![Platform](https://img.shields.io/badge/Platforms-iOS%20%7C%20iPadOS%20%7C%20macOS-blue.svg?style=flat)](https://developer.apple.com)
 [![SwiftPM](https://img.shields.io/badge/SPM-compatible-brightgreen.svg?style=flat)](https://swift.org/package-manager/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat)](LICENSE)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Strict%20Swift%206%20Safe-purple.svg?style=flat)](https://swift.org)
 
-**AKPlayer** is a modern, enterprise-grade AVPlayer playback engine built from the ground up in **Swift 6** with native multi-platform support for **iOS 18+**, **iPadOS 18+**, **tvOS 18+**, and **macOS 15+**. It combines a robust finite-state machine with structured async concurrency, first-class HLS live stream & interstitial ad support, automatic Lock Screen Now Playing integration, and unified SwiftUI, UIKit, and AppKit components.
+**AKPlayer** is a modern AVPlayer playback engine built from the ground up in **Swift 6** with native multi-platform support for **iOS 18+**, **iPadOS 18+**, and **macOS 15+**. It combines a finite-state machine with structured async concurrency, first-class HLS live stream & interstitial ad support, automatic Lock Screen Now Playing integration, and unified UIKit and AppKit rendering views.
 
 📖 **[Read the Full DocC API Documentation & Guides](https://amalenduk.github.io/AKPlayer/documentation/akplayer)**
 
@@ -21,7 +21,7 @@
 - [Installation](#installation)
 - [Quick Start](#quick-start)
   - [SwiftUI (Multi-Platform)](#swiftui-quick-start)
-  - [UIKit (iOS, iPadOS, tvOS)](#uikit-quick-start)
+  - [UIKit (iOS, iPadOS)](#uikit-quick-start)
   - [AppKit (macOS)](#appkit-quick-start)
 - [Architecture & State Machine](#architecture--state-machine)
 - [Key Feature Guides](#key-feature-guides)
@@ -44,7 +44,7 @@
 
 ## Features
 
-- 📱🖥️ **Native Multi-Platform**: Full support for iOS, iPadOS, tvOS (Apple TV), and macOS (Mac) via unified abstractions (`AKPlatformView`, `AKPlatformImage`, `AKPlatformColor`).
+- 📱🖥️ **Native Multi-Platform**: Full support for iOS, iPadOS, and macOS via unified abstractions (`AKPlatformView`, `AKPlatformImage`, `AKPlatformColor`).
 - ⚡️ **Swift 6 Strict Concurrency**: 100% thread-safe with `@MainActor`, `Sendable`, and native `Synchronization.Mutex`.
 - 🔄 **Deterministic State Machine**: Clear lifecycle transitions (`idle`, `loading`, `loaded`, `buffering`, `playing`, `paused`, `waitingForNetwork`, `failed`, `stopped`).
 - 🌐 **Automatic Network Recovery**: Seamless reconnect and resume on network recovery via `NWPathMonitor`.
@@ -69,7 +69,6 @@
 | :--- | :--- | :--- | :--- |
 | **iOS** | 18.0+ | 6.0+ | 16.0+ |
 | **iPadOS** | 18.0+ | 6.0+ | 16.0+ |
-| **tvOS** | 18.0+ | 6.0+ | 16.0+ |
 | **macOS** | 15.0+ | 6.0+ | 16.0+ |
 
 ---
@@ -98,9 +97,10 @@ dependencies: [
 
 ### SwiftUI (Multi-Platform)
 
-Play video in SwiftUI across iOS, iPadOS, tvOS, and macOS in under 15 lines of code:
+Play video in SwiftUI across iOS, iPadOS, and macOS using `AVKit`'s `VideoPlayer` (or wrap `AKPlayerView` with `UIViewRepresentable` / `NSViewRepresentable`):
 
 ```swift
+import AVKit
 import SwiftUI
 import AKPlayer
 
@@ -110,7 +110,7 @@ struct ContentView: View {
     var body: some View {
         VStack {
             // Video display view
-            AKPlayerView(player: player.player)
+            VideoPlayer(player: player.player)
                 .aspectRatio(16/9, contentMode: .fit)
                 .background(Color.black)
             
@@ -135,7 +135,7 @@ struct ContentView: View {
 
 ---
 
-### UIKit Quick Start (iOS, iPadOS, tvOS)
+### UIKit Quick Start (iOS, iPadOS)
 
 Integrate with a UIViewController:
 
@@ -491,15 +491,18 @@ if let currentChapter = player.currentMedia?.chapterService.currentChapter(at: p
 
 ### 8. Audio Session & Interruption Handling
 
-`AKAudioSessionService` handles audio interruptions and route changes cleanly:
+`AKAudioSessionService` manages audio session configuration, while `AKAudioSessionRouteChangesObserver` exposes route-change events:
 
 ```swift
 let audioService = AKAudioSessionService(audioSession: .sharedInstance())
 let player = AKPlayer(audioSessionService: audioService)
 
 // Observe audio route changes (e.g. headphones unplugged -> pause)
+let routeObserver = AKAudioSessionRouteChangesObserver(audioSession: .sharedInstance())
+routeObserver.startObserving()
+
 Task {
-    for await event in audioService.routeChangesObserver.events {
+    for await event in routeObserver.events {
         if event.reason == .oldDeviceUnavailable {
             print("Headphones disconnected; auto-paused.")
         }

@@ -1,5 +1,5 @@
 //
-//   AVPictureInPictureController.swift
+//   AKPictureInPictureController.swift
 //   AKPlayer
 //
 //   Copyright (c) 2020 Amalendu Kar. All rights reserved.
