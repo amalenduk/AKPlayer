@@ -12,7 +12,6 @@ A modern, highly modular, Swift 6 concurrency-ready audio/video playback framewo
 
 ### Key Highlights
 
-- **Native Multi-Platform**: First-class support for iOS, iPadOS, tvOS (Apple TV), and macOS (Mac) via unified abstractions (``AKPlatformView``, ``AKPlatformImage``, ``AKPlatformColor``).
 - **Modern Concurrency**: Full Swift 6 strict concurrency compliance (`Sendable`, `@MainActor`, `AsyncStream`).
 - **Apple SharePlay Integration**: Synchronize playback with friends across FaceTime using Apple's `GroupActivities` framework and `AVPlayerPlaybackCoordinator`.
 - **FairPlay Streaming (DRM)**: Built-in `AKFairPlayHandler` to securely manage certificate loading and content key context (CKC) requests.

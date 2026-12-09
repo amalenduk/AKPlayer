@@ -71,7 +71,7 @@ public extension View {
 }
 
 public extension Image {
-    init(platformImage: AKPlatformImage) {
+    init(platformImage: PlatformImage) {
         #if canImport(UIKit)
             self.init(uiImage: platformImage)
         #elseif canImport(AppKit)

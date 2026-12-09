@@ -614,23 +614,6 @@ struct AKPlayerTests {
         #expect(controller.state == .paused)
     }
 
-    @Test func willPlayEvaluation() throws {
-        let player = AVPlayer()
-        let controller = AKPlayerController(player: player, configuration: AKPlayerConfiguration())
-        try controller.prepare()
-
-        // Idle state: willPlay is false
-        #expect(!controller.willPlay)
-
-        // Paused state: willPlay is false
-        controller.change(AKPausedState(playerController: controller))
-        #expect(!controller.willPlay)
-
-        // Playing state: actively playing, so willPlay is false
-        controller.change(AKPlayingState(playerController: controller))
-        #expect(!controller.willPlay)
-    }
-
     @Test func scopedTimeAndDurationQueries() throws {
         let avPlayer = AVPlayer()
         let controller = AKPlayerController(

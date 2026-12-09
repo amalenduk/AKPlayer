@@ -351,6 +351,21 @@ extension LivePlayerViewModel {
 
         case .loopRangeDidChange:
             break
+
+        case .audioBoostDidChange:
+            break
+
+        case .smartSpeedStatusDidChange(isEnabled: _):
+            break
+
+        case .dialogueClarityStatusDidChange(isEnabled: _):
+            break
+
+        case .audioTimePitchAlgorithmDidChange:
+            break
+
+        case .spectrumLevelsDidChange:
+            break
         }
     }
 }

@@ -10,8 +10,12 @@ import Foundation
 import MediaPlayer
 #if canImport(UIKit)
     import UIKit
+
+    private typealias AKPlatformImage = UIImage
 #elseif canImport(AppKit)
     import AppKit
+
+    private typealias AKPlatformImage = NSImage
 #endif
 
 // MARK: - Now Playable Info Protocol
@@ -53,14 +57,6 @@ public enum Artwork: Equatable, Hashable, Sendable {
 }
 
 public extension Artwork {
-    /// The underlying platform image, decoded if necessary.
-    var image: AKPlatformImage? {
-        switch self {
-        case let .data(data):
-            AKPlatformImage(data: data)
-        }
-    }
-
     /// The raw binary image data.
     var data: Data {
         switch self {

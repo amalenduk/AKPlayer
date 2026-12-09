@@ -759,8 +759,8 @@ extension SimpleVideoPlayerView {
     func chapterRow(_ chapter: AKChapter) -> some View {
         let isCurrent = viewModel.currentChapter == chapter
         HStack(spacing: 12) {
-            if let artwork = chapter.artwork?.image {
-                Image(platformImage: artwork)
+            if let artwork = chapter.artwork?.data, let image = PlatformImage(data: artwork) {
+                Image(platformImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 44, height: 44)
