@@ -273,7 +273,7 @@ struct AKPlayerTests {
             nowPlayingManager.currentNowPlayingMetadata()?.staticMetadata?.artwork
         )
         #expect(artwork.mediaItemArtwork != nil)
-        #expect(artwork.image != nil)
+        #expect(artwork.data == pngData)
 
         nowPlayingManager.stop()
         queuePlayer.stop()
