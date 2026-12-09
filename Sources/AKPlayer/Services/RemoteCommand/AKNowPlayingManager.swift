@@ -44,12 +44,6 @@ public protocol AKNowPlayingManagerProtocol: AnyObject, Sendable {
     /// Optional provider for queue metadata (such as AKQueuePlayer).
     var queueInfoProvider: (any AKNowPlayingQueueInfoProvider)? { get set }
 
-    /// Optional external artwork data provider (e.g. from `AKMediaMetadataCache`)
-    /// queried before `AKNowPlayingManager` fetches `.url` artwork itself.
-    var artworkDataProvider: (@Sendable (_ mediaURL: URL?, _ artworkURL: URL) async -> Data?)? {
-        get set
-    }
-
     /// Optional service identifier for now playing info
     /// (MPNowPlayingInfoPropertyServiceIdentifier).
     var serviceIdentifier: String? { get set }
@@ -138,28 +132,13 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
     /// Cached media track groups extracted from the active playable item.
     private var cachedTrackGroups: [AKMediaTrackGroup]?
 
-    /// Cached Now Playing `MPMediaItemArtwork` keyed by URL/data identity to avoid repeated
+    /// Cached Now Playing `MPMediaItemArtwork` keyed by data identity to avoid repeated
     /// decoding on `timeDidChange`.
     private var cachedNowPlayingArtwork: (key: String, mediaArtwork: MPMediaItemArtwork)?
-    /// Key currently being fetched so frequent time updates do not cancel an in-flight download.
+    /// Key currently being decoded so frequent time updates do not cancel in-flight work.
     private var inFlightArtworkKey: String?
-    /// Last failed artwork key for the active item so failed lookups are not retried every tick.
+    /// Last failed artwork key for the active item so failed decodes are not retried every tick.
     private var failedArtworkKey: String?
-
-    /// Optional external artwork data provider queried before `AKNowPlayingManager` fetches `.url`
-    /// artwork.
-    public var artworkDataProvider: (@Sendable (_ mediaURL: URL?, _ artworkURL: URL) async
-        -> Data?)?
-
-    /// Shared URLSession tuned for artwork fetches.
-    private static let artworkURLSession: URLSession = {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 10
-        config.timeoutIntervalForResource = 15
-        config.requestCachePolicy = .returnCacheDataElseLoad
-        config.urlCache = URLCache.shared
-        return URLSession(configuration: config)
-    }()
 
     // MARK: - Init & Deinit
 
@@ -249,7 +228,7 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
     public func updateNowPlayingInfo() {
         guard let playerManager,
               playerManager.configuration.isNowPlayingEnabled,
-              let metadata = currentNowPlayingMetadata()
+              var metadata = currentNowPlayingMetadata()
         else {
             session.clearNowPlayingPlaybackInfo()
             return
@@ -258,6 +237,17 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         if let currentMedia = playerManager.currentMedia {
             let rawArtwork = currentMedia.staticMetadata?.artwork ?? currentMedia.metadataProvider
                 .staticMetadata.artwork
+            if let rawArtwork,
+               let artworkKey = Self.artworkCacheKey(for: rawArtwork),
+               var concreteStatic = metadata.staticMetadata as? AKNowPlayableStaticMetadata
+            {
+                if cachedNowPlayingArtwork?.key == artworkKey {
+                    concreteStatic.cachedMediaItemArtwork = cachedNowPlayingArtwork?.mediaArtwork
+                } else {
+                    concreteStatic.defersMainThreadArtworkDecode = true
+                }
+                metadata.staticMetadata = concreteStatic
+            }
             scheduleArtworkResolutionIfNeeded(for: rawArtwork)
         }
 
@@ -317,18 +307,8 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
         let extracted = currentMedia.metadataProvider.staticMetadata
         let custom = currentMedia.staticMetadata
 
-        // Artwork resolution: custom -> extracted, preferring cached downsampled MPMediaItemArtwork
         let rawArtwork: Artwork? = custom?.artwork ?? extracted.artwork
-        let resolvedArtwork: Artwork? = if let rawArtwork,
-                                           let artworkKey = Self.artworkCacheKey(for: rawArtwork),
-                                           cachedNowPlayingArtwork?.key == artworkKey,
-                                           let cachedMediaArtwork = cachedNowPlayingArtwork?
-                                           .mediaArtwork
-        {
-            .artwork(cachedMediaArtwork)
-        } else {
-            rawArtwork
-        }
+        let resolvedArtwork: Artwork? = rawArtwork
 
         let defaultMediaType: MPNowPlayingInfoMediaType = {
             guard let currentMedia = playerManager?.currentMedia else { return .none }
@@ -573,8 +553,6 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
 
     private static func artworkCacheKey(for artwork: Artwork) -> String? {
         switch artwork {
-        case let .url(url):
-            return "u:\(url.isFileURL ? url.standardizedFileURL.absoluteString : url.absoluteString)"
         case let .data(data):
             var hash: UInt64 = 14_695_981_039_346_656_037
             let count = data.count
@@ -587,8 +565,6 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
                 }
             }
             return "d:\(count):\(String(hash, radix: 16))"
-        case .image, .artwork:
-            return nil
         }
     }
 
@@ -600,38 +576,14 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
             return
         }
 
-        switch artwork {
-        case .url, .data:
-            break
-        case .image, .artwork:
-            return
-        }
-
         artworkFetchTask?.cancel()
         inFlightArtworkKey = key
-        let mediaURL = playerManager?.currentMedia?.url
-        let externalProvider = artworkDataProvider
+        let rawData = artwork.data
 
         artworkFetchTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let cgImage = await Task.detached(priority: .utility) { () -> CGImage? in
                 guard !Task.isCancelled else { return nil }
-                let rawData: Data? = switch artwork {
-                case let .data(data):
-                    data
-                case let .url(url):
-                    if let externalProvider,
-                       let provided = await externalProvider(mediaURL, url),
-                       !provided.isEmpty
-                    {
-                        provided
-                    } else {
-                        await Self.fetchArtworkData(from: url)
-                    }
-                case .image, .artwork:
-                    nil
-                }
-                guard let rawData, !Task.isCancelled else { return nil }
                 return Self.downsampleCGImage(from: rawData, maxPixelSize: 600)
             }.value
 
@@ -663,22 +615,6 @@ public final class AKNowPlayingManager: AKNowPlayingManagerProtocol {
             ? platformImage.size
             : CGSize(width: 300, height: 300)
         return MPMediaItemArtwork(boundsSize: boundsSize) { _ in platformImage }
-    }
-
-    private nonisolated static func fetchArtworkData(from url: URL) async -> Data? {
-        if url.isFileURL {
-            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-            return try? Data(contentsOf: url)
-        }
-        do {
-            let (data, response) = try await artworkURLSession.data(from: url)
-            if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
-                return nil
-            }
-            return data
-        } catch {
-            return nil
-        }
     }
 
     private nonisolated static func downsampleCGImage(

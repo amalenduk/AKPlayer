@@ -223,16 +223,7 @@ struct AKPlayerTests {
         }
     }
 
-    @Test func nowPlayingResolvesURLArtworkAsynchronously() async throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "AKNowPlayingArtworkTests-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-
-        // Create a local PNG artwork URL to verify direct download into MPMediaItemArtwork.
+    @Test func nowPlayingResolvesDataArtworkAsynchronously() async throws {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let context = try #require(
             CGContext(
@@ -258,14 +249,11 @@ struct AKPlayerTests {
             ))
         #endif
 
-        let coverFileURL = tempDir.appendingPathComponent("cover.png")
-        try pngData.write(to: coverFileURL)
-
         let queuePlayer = AKQueuePlayer()
         try await queuePlayer.prepare()
         let nowPlayingManager = try #require(queuePlayer.nowPlayingManager)
 
-        let mediaURL = try #require(URL(string: "https://example.com/artwork-url-song.mp3"))
+        let mediaURL = try #require(URL(string: "https://example.com/artwork-data-song.mp3"))
         let track = AKMedia(
             url: mediaURL,
             type: .clip,
@@ -273,30 +261,23 @@ struct AKPlayerTests {
                 assetURL: mediaURL,
                 mediaType: .audio,
                 isLiveStream: false,
-                title: "URL Cover Track",
+                title: "Data Cover Track",
                 artist: "AKPlayer",
-                artwork: .url(coverFileURL)
+                artwork: .data(pngData)
             )
         )
         queuePlayer.load(items: [track], startIndex: 0, autoPlay: false)
         nowPlayingManager.updateNowPlayingInfo()
 
-        var resolved = false
-        for _ in 0 ..< 80 {
-            if let artwork = nowPlayingManager.currentNowPlayingMetadata()?.staticMetadata?.artwork,
-               artwork.mediaItemArtwork != nil,
-               artwork.image != nil
-            {
-                resolved = true
-                break
-            }
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        #expect(resolved == true)
+        let artwork = try #require(
+            nowPlayingManager.currentNowPlayingMetadata()?.staticMetadata?.artwork
+        )
+        #expect(artwork.mediaItemArtwork != nil)
+        #expect(artwork.image != nil)
 
         nowPlayingManager.stop()
-        #expect(nowPlayingManager.currentNowPlayingMetadata()?.staticMetadata?.artwork?
-            .mediaItemArtwork == nil)
+        queuePlayer.stop()
+        #expect(nowPlayingManager.currentNowPlayingMetadata() == nil)
     }
 
     @Test @MainActor func audioOutputConfigurationAndApplication() async throws {

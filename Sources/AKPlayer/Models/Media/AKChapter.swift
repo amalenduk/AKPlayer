@@ -33,8 +33,7 @@ public struct AKChapter: Equatable, Identifiable, @unchecked Sendable {
     /// The playback time range of this chapter.
     public let timeRange: CMTimeRange
 
-    /// Unified artwork source associated with this chapter (`.data`, `.image`, `.url`, or
-    /// `.artwork`).
+    /// Chapter artwork payload (`Artwork.data(Data)`).
     public let artwork: Artwork?
 
     // MARK: - Computed Properties

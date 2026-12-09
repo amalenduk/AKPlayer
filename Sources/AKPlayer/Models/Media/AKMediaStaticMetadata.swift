@@ -19,7 +19,7 @@ import MediaPlayer
 
 /// A model representing static container metadata extracted directly from media asset tags (ID3,
 /// QuickTime, iTunes, CommonMetadata).
-public struct AKMediaStaticMetadata: @unchecked Sendable {
+public struct AKMediaStaticMetadata: Sendable {
     /// The media title.
     public var title: String?
     /// The main artist or performer.
@@ -32,31 +32,13 @@ public struct AKMediaStaticMetadata: @unchecked Sendable {
     public var genre: String?
     /// The composer of the media work.
     public var composer: String?
-    /// The unified media artwork source (image, data, url, or MPMediaItemArtwork).
+    /// The embedded or resolved media artwork payload (`Artwork.data(Data)`).
     public var artwork: Artwork?
 
-    /// Convenience accessor for the underlying image.
-    public var artworkImage: AKPlatformImage? {
-        get { artwork?.image }
-        set {
-            if let newValue {
-                artwork = .image(newValue)
-            } else if case .image = artwork {
-                artwork = nil
-            }
-        }
-    }
-
-    /// Convenience accessor for the remote artwork URL.
-    public var artworkURL: URL? {
-        get { artwork?.url }
-        set {
-            if let newValue {
-                artwork = .url(newValue)
-            } else if case .url = artwork {
-                artwork = nil
-            }
-        }
+    /// Convenience accessor for the raw artwork bytes.
+    public var artworkData: Data? {
+        get { artwork?.data }
+        set { artwork = newValue.flatMap { $0.isEmpty ? nil : .data($0) } }
     }
 
     /// The track number within an album.
@@ -117,58 +99,6 @@ public struct AKMediaStaticMetadata: @unchecked Sendable {
         self.copyrights = copyrights
         self.publisher = publisher
         self.language = language
-    }
-
-    /// Convenience initializer supporting legacy individual artwork parameters.
-    public init(
-        title: String? = nil,
-        artist: String? = nil,
-        albumTitle: String? = nil,
-        albumArtist: String? = nil,
-        genre: String? = nil,
-        composer: String? = nil,
-        artwork: MPMediaItemArtwork? = nil,
-        artworkImage: AKPlatformImage? = nil,
-        artworkURL: URL? = nil,
-        trackNumber: Int? = nil,
-        trackCount: Int? = nil,
-        discNumber: Int? = nil,
-        discCount: Int? = nil,
-        releaseDate: Date? = nil,
-        creationDate: String? = nil,
-        descriptionText: String? = nil,
-        copyrights: String? = nil,
-        publisher: String? = nil,
-        language: String? = nil
-    ) {
-        var resolvedArtwork: Artwork?
-        if let artworkImage {
-            resolvedArtwork = .image(artworkImage)
-        } else if let artwork {
-            resolvedArtwork = .artwork(artwork)
-        } else if let artworkURL {
-            resolvedArtwork = .url(artworkURL)
-        }
-
-        self.init(
-            title: title,
-            artist: artist,
-            albumTitle: albumTitle,
-            albumArtist: albumArtist,
-            genre: genre,
-            composer: composer,
-            artwork: resolvedArtwork,
-            trackNumber: trackNumber,
-            trackCount: trackCount,
-            discNumber: discNumber,
-            discCount: discCount,
-            releaseDate: releaseDate,
-            creationDate: creationDate,
-            descriptionText: descriptionText,
-            copyrights: copyrights,
-            publisher: publisher,
-            language: language
-        )
     }
 
     // MARK: - Now Playing Bridge

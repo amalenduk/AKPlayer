@@ -121,6 +121,15 @@ public struct AKNowPlayableStaticMetadata: AKNowPlayableStaticMetadataProtocol,
     /// Comments or description.
     public var descriptionText: String?
 
+    /// Pre-downsampled Lock Screen artwork cached by `AKNowPlayingManager` to avoid repeated
+    /// main-thread
+    /// image decoding on playback updates.
+    var cachedMediaItemArtwork: MPMediaItemArtwork?
+
+    /// Suppresses synchronous `Data` decoding on the main thread while off-thread downsampling
+    /// runs.
+    var defersMainThreadArtworkDecode = false
+
     // MARK: - Init
 
     /// Initializes a static metadata payload container across all platforms.
