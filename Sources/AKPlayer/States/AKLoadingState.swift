@@ -220,9 +220,7 @@ public class AKLoadingState: AKBaseState {
                 .isSpatialAudioEnabled ? .monoStereoAndMultichannel : []
             item.audioTimePitchAlgorithm = media.audioTimePitchAlgorithm?.avAlgorithm ??
                 playerController.configuration.audioTimePitchAlgorithm.avAlgorithm
-            if let tap = playerController.audioTapProcessor, let asset = media.asset {
-                tap.attach(to: item, for: asset)
-            }
+            playerController.syncAudioTapAttachment(for: item, asset: media.asset ?? item.asset)
             playerController.player.replaceCurrentItem(with: item)
         }
     }

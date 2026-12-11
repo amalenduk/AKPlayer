@@ -64,6 +64,9 @@ public enum AKPlayerEvent: Sendable {
     /// Dialogue Clarity voice boost status changed.
     case dialogueClarityStatusDidChange(isEnabled: Bool)
 
+    /// Graphic equalizer or preamp settings changed.
+    case equalizerSettingsDidChange(AKEqualizerSettings)
+
     /// The audio time-pitch algorithm changed (e.g., spectral, timeDomain, varispeed).
     case audioTimePitchAlgorithmDidChange(AKAudioTimePitchAlgorithm)
 
@@ -128,6 +131,8 @@ extension AKPlayerEvent: Equatable {
         case let (.smartSpeedStatusDidChange(l), .smartSpeedStatusDidChange(r)):
             l == r
         case let (.dialogueClarityStatusDidChange(l), .dialogueClarityStatusDidChange(r)):
+            l == r
+        case let (.equalizerSettingsDidChange(l), .equalizerSettingsDidChange(r)):
             l == r
         case let (.audioTimePitchAlgorithmDidChange(l), .audioTimePitchAlgorithmDidChange(r)):
             l == r

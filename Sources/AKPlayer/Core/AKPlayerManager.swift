@@ -144,6 +144,12 @@ public class AKPlayerManager: NSObject, AKPlayerManagerProtocol {
         set { playerController.isDialogueClarityEnabled = newValue }
     }
 
+    /// Graphic equalizer & preamp settings applied during playback.
+    public var equalizerSettings: AKEqualizerSettings {
+        get { playerController.equalizerSettings }
+        set { playerController.equalizerSettings = newValue }
+    }
+
     /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
     public var isSpatialAudioEnabled: Bool {
         get { playerController.isSpatialAudioEnabled }

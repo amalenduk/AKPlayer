@@ -64,6 +64,9 @@ public protocol AKPlayerControllerProtocol: AnyObject, Sendable, AKPlayerProtoco
     /// Real-time audio tap digital signal processor engine.
     var audioTapProcessor: AKAudioTapProcessor? { get }
 
+    /// Attaches or detaches `audioTapProcessor` for `item` depending on active DSP requirements.
+    func syncAudioTapAttachment(for item: AVPlayerItem?, asset: AVAsset?)
+
     /// Prepares internal audio/video playback engines and system resources for
     /// playback.
     /// - Throws: An `AKPlayerError` if pipeline preparation fails.

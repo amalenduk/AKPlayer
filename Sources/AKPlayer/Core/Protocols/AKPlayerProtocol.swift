@@ -90,6 +90,9 @@ public protocol AKPlayerProtocol: AnyObject, Sendable, AKPlayerActionsProtocol,
     /// Indicates whether Dialogue Clarity (voice boost & background suppression) is enabled.
     var isDialogueClarityEnabled: Bool { get set }
 
+    /// Graphic equalizer & preamp settings applied during playback.
+    var equalizerSettings: AKEqualizerSettings { get set }
+
     /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
     var isSpatialAudioEnabled: Bool { get set }
 
@@ -200,6 +203,17 @@ public extension AKPlayerProtocol {
     /// Sets the Smart Speed rate multiplier applied during detected silent intervals.
     func setSmartSpeedRate(_ rate: Float) {
         smartSpeedRate = rate
+    }
+
+    /// Graphic equalizer settings applied via `AKAudioTapProcessor`.
+    var equalizerSettings: AKEqualizerSettings {
+        get { AKEqualizerSettings() }
+        set {}
+    }
+
+    /// Updates graphic equalizer processing settings on current and future playback items.
+    func setEqualizer(_ settings: AKEqualizerSettings) {
+        equalizerSettings = settings
     }
 }
 

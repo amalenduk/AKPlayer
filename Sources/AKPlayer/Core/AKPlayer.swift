@@ -153,6 +153,11 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
         isDialogueClarityEnabled = isEnabled
     }
 
+    /// Updates graphic equalizer processing settings on current and future playback items.
+    public func setEqualizer(_ settings: AKEqualizerSettings) {
+        equalizerSettings = settings
+    }
+
     /// Sets whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
     public func setSpatialAudioEnabled(_ isEnabled: Bool) {
         isSpatialAudioEnabled = isEnabled
@@ -191,6 +196,12 @@ public class AKPlayer: NSObject, AKPlayerProtocol {
     public var isDialogueClarityEnabled: Bool {
         get { manager.isDialogueClarityEnabled }
         set { manager.isDialogueClarityEnabled = newValue }
+    }
+
+    /// Graphic equalizer & preamp settings applied during playback.
+    public var equalizerSettings: AKEqualizerSettings {
+        get { manager.equalizerSettings }
+        set { manager.equalizerSettings = newValue }
     }
 
     /// Indicates whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.

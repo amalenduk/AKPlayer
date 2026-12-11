@@ -146,6 +146,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
     /// Whether Dialogue Clarity (voice boost & background suppression) is enabled.
     public private(set) var isDialogueClarityEnabled: Bool
 
+    /// Graphic equalizer & preamp settings applied during playback.
+    public private(set) var equalizerSettings: AKEqualizerSettings
+
     /// Whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
     public private(set) var isSpatialAudioEnabled: Bool
 
@@ -432,6 +435,7 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         audioBoost = player.audioBoost
         isSmartSpeedEnabled = player.isSmartSpeedEnabled
         isDialogueClarityEnabled = player.isDialogueClarityEnabled
+        equalizerSettings = player.equalizerSettings
         isSpatialAudioEnabled = player.isSpatialAudioEnabled
         allowsExternalPlayback = player.allowsExternalPlayback
         supportsMultichannelContent = player.supportsMultichannelContent
@@ -838,6 +842,12 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
         isDialogueClarityEnabled = player.isDialogueClarityEnabled
     }
 
+    /// Updates graphic equalizer processing settings on current and future playback items.
+    public func setEqualizer(_ settings: AKEqualizerSettings) {
+        player.setEqualizer(settings)
+        equalizerSettings = player.equalizerSettings
+    }
+
     /// Sets whether Dolby Atmos / Spatial Audio rendering is enabled on loaded items.
     public func setSpatialAudioEnabled(_ isEnabled: Bool) {
         player.setSpatialAudioEnabled(isEnabled)
@@ -1089,6 +1099,9 @@ public class AKPlayerObservable: AKPlayerActionsProtocol, AKPlayerLoopProtocol {
 
         case let .dialogueClarityStatusDidChange(isEnabled):
             isDialogueClarityEnabled = isEnabled
+
+        case let .equalizerSettingsDidChange(settings):
+            equalizerSettings = settings
 
         case let .audioTimePitchAlgorithmDidChange(newAlgorithm):
             audioTimePitchAlgorithm = newAlgorithm

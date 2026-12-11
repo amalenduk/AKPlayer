@@ -218,6 +218,9 @@ public class AKPlayerController: AKPlayerControllerProtocol {
     /// Stored runtime Dialogue Clarity enable state.
     private var _isDialogueClarityEnabled: Bool
 
+    /// Stored runtime graphic equalizer configuration.
+    private var _equalizerSettings = AKEqualizerSettings()
+
     /// Stored runtime Spatial Audio / Dolby Atmos rendering preference.
     private var _isSpatialAudioEnabled: Bool
 
@@ -249,6 +252,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
             let clamped = max(1.0, min(2.0, newValue))
             _audioBoost = clamped
             audioTapProcessor?.audioBoost = clamped
+            syncAudioTapAttachment(for: nil, asset: nil)
             emit(.audioBoostDidChange(clamped))
         }
     }
@@ -259,6 +263,7 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         set {
             _isSmartSpeedEnabled = newValue
             audioTapProcessor?.isSmartSpeedEnabled = newValue
+            syncAudioTapAttachment(for: nil, asset: nil)
             emit(.smartSpeedStatusDidChange(isEnabled: newValue))
         }
     }
@@ -269,7 +274,19 @@ public class AKPlayerController: AKPlayerControllerProtocol {
         set {
             _isDialogueClarityEnabled = newValue
             audioTapProcessor?.isDialogueClarityEnabled = newValue
+            syncAudioTapAttachment(for: nil, asset: nil)
             emit(.dialogueClarityStatusDidChange(isEnabled: newValue))
+        }
+    }
+
+    /// Graphic equalizer & preamp settings applied by `AKAudioTapProcessor`.
+    public var equalizerSettings: AKEqualizerSettings {
+        get { audioTapProcessor?.equalizerSettings ?? _equalizerSettings }
+        set {
+            _equalizerSettings = newValue
+            audioTapProcessor?.equalizerSettings = newValue
+            syncAudioTapAttachment(for: nil, asset: nil)
+            emit(.equalizerSettingsDidChange(newValue))
         }
     }
 
@@ -778,10 +795,12 @@ public class AKPlayerController: AKPlayerControllerProtocol {
             tap.audioBoost = _audioBoost
             tap.isSmartSpeedEnabled = _isSmartSpeedEnabled
             tap.isDialogueClarityEnabled = _isDialogueClarityEnabled
+            tap.equalizerSettings = _equalizerSettings
             tap.silenceThresholdRMS = configuration.silenceThresholdRMS
             tap.silenceDurationThreshold = configuration.silenceDurationThreshold
             self.audioTapProcessor = tap
             startAudioTapObservation(for: tap)
+            syncAudioTapAttachment(for: nil, asset: nil)
         }
     }
 
@@ -1110,16 +1129,35 @@ public extension AKPlayerController {
         currentMedia?.playerItem?.cancelPendingSeeks()
         player.seek(to: .zero)
 
+        if let item = currentItem {
+            audioTapProcessor?.detach(from: item)
+        }
         currentMedia = nil
         player.replaceCurrentItem(with: nil)
     }
 
+    /// Attaches `audioTapProcessor` only when active DSP features require PCM processing;
+    /// otherwise detaches any active `audioMix` so Spatial Audio / Dolby Atmos and multichannel
+    /// hardware routing remain unblocked.
+    func syncAudioTapAttachment(for item: AVPlayerItem? = nil, asset: AVAsset? = nil) {
+        guard let tap = audioTapProcessor else { return }
+        let targetItem = item ?? currentItem
+        guard let targetItem else { return }
+        if tap.requiresProcessing {
+            let targetAsset = asset ?? currentMedia?.asset ?? targetItem.asset
+            tap.attach(to: targetItem, for: targetAsset)
+        } else {
+            tap.detach(from: targetItem)
+            if !spectrumBands.isEmpty {
+                spectrumBands = []
+                emit(.spectrumLevelsDidChange([]))
+            }
+        }
+    }
+
     /// Attaches the audio tap processor to current media and active item if available.
     func attachAudioTapIfAvailable() {
-        guard let tap = audioTapProcessor,
-              let item = currentItem,
-              let asset = currentMedia?.asset else { return }
-        tap.attach(to: item, for: asset)
+        syncAudioTapAttachment(for: currentItem, asset: currentMedia?.asset ?? currentItem?.asset)
     }
 
     /// Submits a target seek token directly to the seek service for execution.
